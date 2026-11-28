@@ -1,0 +1,2134 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>創作キャラクター投票＆ランキング</title>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f5f3ff',
+              100: '#ede9fe',
+              500: '#8b5cf6',
+              600: '#7c3aed',
+              700: '#6d28d9',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- 規制（BAN）中ユーザー向け警告バナー -->
+  <div id="ban-warning-banner" class="hidden bg-red-600 text-white px-4 py-3 text-center text-sm font-medium shadow-md">
+    <i class="fa-solid fa-ban mr-2"></i>
+    <span>あなたの端末ID（認証UID）は管理者により規制されています。閲覧のみ可能で、新規登録・投稿・投票・コメントは行えません。</span>
+  </div>
+
+  <!-- 管理者ログイン中ステータスバー -->
+  <div id="admin-status-bar" class="hidden bg-slate-900 text-amber-300 px-4 py-2 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2 shadow-sm">
+    <div class="flex items-center gap-2 font-semibold">
+      <i class="fa-solid fa-shield-halved text-amber-400"></i>
+      <span>管理者モード有効中（<span id="admin-email-display">認証済み</span>：投稿者のID確認・規制・削除が可能）</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <button type="button" data-action="open-admin-panel" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-3 py-1 rounded-lg text-xs transition">
+        <i class="fa-solid fa-sliders mr-1"></i>規制・管理パネル
+      </button>
+      <button type="button" data-action="logout-admin" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1 rounded-lg text-xs transition">
+        ログアウト
+      </button>
+    </div>
+  </div>
+
+  <!-- ヘッダー -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <i class="fa-solid fa-crown text-lg"></i>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">創作キャラ投票＆ランキング</h1>
+          <p class="text-xs text-slate-500">お題にぴったりなキャラクターを最大3人選んで投票！</p>
+        </div>
+      </div>
+
+      <!-- 端末認証IDバッジ＆管理者ボタン -->
+      <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        <div id="sync-status-badge" class="flex items-center gap-1.5 bg-amber-50 border border-amber-200 text-amber-700 rounded-xl px-2.5 py-1.5 text-xs font-medium">
+          <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+          <span id="sync-status-text">認証接続中...</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 bg-slate-100 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
+          <span class="text-slate-500 font-medium">端末ID:</span>
+          <code id="header-device-id" class="font-mono font-bold text-slate-800 select-all max-w-[130px] sm:max-w-[180px] truncate">認証中...</code>
+          <button type="button" data-action="copy-device-id" title="端末IDをコピー" class="ml-1 text-slate-500 hover:text-brand-600 p-1 rounded-md transition">
+            <i class="fa-regular fa-copy"></i>
+          </button>
+        </div>
+
+        <button type="button" id="header-admin-btn" data-action="open-admin-login" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium px-3 py-2 rounded-xl transition shadow-sm">
+          <i class="fa-solid fa-lock"></i>
+          <span>管理者ログイン</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ナビゲーションタブ -->
+    <nav class="max-w-6xl mx-auto px-4 flex gap-1 overflow-x-auto border-t border-slate-100">
+      <button type="button" data-action="switch-tab" data-tab="topics" id="tab-btn-topics" class="tab-btn active px-4 py-3 text-sm font-semibold border-b-2 border-brand-600 text-brand-600 whitespace-nowrap transition">
+        <i class="fa-solid fa-ranking-star mr-1.5"></i>お題・投票ランキング
+      </button>
+      <button type="button" data-action="switch-tab" data-tab="characters" id="tab-btn-characters" class="tab-btn px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap transition">
+        <i class="fa-solid fa-users mr-1.5"></i>登録キャラクター一覧
+      </button>
+      <button type="button" data-action="switch-tab" data-tab="register" id="tab-btn-register" class="tab-btn px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap transition">
+        <i class="fa-solid fa-plus-circle mr-1.5"></i>キャラ登録・お題投稿
+      </button>
+    </nav>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+
+    <!-- セクション1: お題・投票＆ランキング -->
+    <section id="section-topics" class="space-y-6">
+      <!-- 1-A. お題一覧ビュー -->
+      <div id="topics-list-view" class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">開催中のお題一覧</h2>
+            <p class="text-xs text-slate-500 mt-0.5">お題をクリックすると、投票・ランキング結果・コメント欄を確認できます（最大3人選択・順位なし）。</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="topic-sort-select" class="bg-slate-50 border border-slate-200 text-slate-700 text-xs sm:text-sm rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <option value="newest">新着順</option>
+              <option value="popular">投票参加者数が多い順</option>
+            </select>
+            <button type="button" data-action="switch-tab" data-tab="register" class="bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-xl transition shadow-sm whitespace-nowrap">
+              <i class="fa-solid fa-pen-to-square mr-1"></i>お題を投稿
+            </button>
+          </div>
+        </div>
+
+        <!-- お題カードリスト（一覧のみ表示） -->
+        <div id="topics-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+
+      <!-- 1-B. お題詳細ビュー（選択したお題のランキング・投票・コメント） -->
+      <div id="topic-detail-view" class="hidden space-y-4">
+        <div>
+          <button type="button" data-action="close-topic-detail" class="inline-flex items-center gap-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold text-xs sm:text-sm px-4 py-2 rounded-xl transition shadow-sm">
+            <i class="fa-solid fa-arrow-left"></i>
+            <span>お題一覧に戻る</span>
+          </button>
+        </div>
+        <div id="topic-detail-container"></div>
+      </div>
+    </section>
+
+    <!-- セクション2: 登録キャラクター一覧 -->
+    <section id="section-characters" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">登録キャラクター名鑑</h2>
+          <p class="text-xs text-slate-500 mt-0.5">投票対象として登録されているオリジナルキャラクター一覧です。</p>
+        </div>
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <div class="relative flex-1 sm:w-64">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input type="text" id="char-search-input" placeholder="キャラ名・作者・特徴で検索..." class="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+          </div>
+          <button type="button" data-action="switch-tab" data-tab="register" class="bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-xl transition shadow-sm whitespace-nowrap">
+            <i class="fa-solid fa-user-plus mr-1"></i>キャラ登録
+          </button>
+        </div>
+      </div>
+
+      <div id="characters-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- セクション3: キャラ登録・お題投稿フォーム -->
+    <section id="section-register" class="hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- キャラクター新規登録フォーム -->
+        <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="flex items-center gap-2.5 mb-4 pb-3 border-b border-slate-100">
+            <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
+              <i class="fa-solid fa-user-plus"></i>
+            </div>
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">キャラクターを登録する</h2>
+              <p class="text-xs text-slate-500">投票候補になるキャラクターを追加します</p>
+            </div>
+          </div>
+
+          <form id="register-char-form" class="space-y-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">キャラクター名 <span class="text-red-500">*</span></label>
+              <input type="text" id="char-name-input" required maxlength="30" placeholder="例：星野 ミライ" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">作者名</label>
+              <input type="text" id="char-creator-input" maxlength="30" placeholder="例：ハンドルネームなど" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">イメージカラー</label>
+                <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+                  <input type="color" id="char-color-input" value="#7c3aed" class="w-7 h-7 rounded cursor-pointer border-0 bg-transparent">
+                  <span id="char-color-label" class="text-xs font-mono text-slate-600">#7c3aed</span>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">性格・特徴・プロフィール <span class="text-red-500">*</span></label>
+              <textarea id="char-desc-input" required rows="3" maxlength="200" placeholder="どんな性格か、口癖や特徴などを入力してください（200文字以内）" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+            </div>
+
+            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3 rounded-xl text-sm transition shadow-sm flex items-center justify-center gap-2">
+              <i class="fa-solid fa-check"></i>
+              <span>このキャラクターを登録する</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- お題新規投稿フォーム -->
+        <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="flex items-center gap-2.5 mb-4 pb-3 border-b border-slate-100">
+            <div class="w-9 h-9 rounded-xl bg-brand-100 text-brand-600 flex items-center justify-center">
+              <i class="fa-solid fa-bullhorn"></i>
+            </div>
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">新しいお題を投稿する</h2>
+              <p class="text-xs text-slate-500">みんなで投票したいテーマを作成します</p>
+            </div>
+          </div>
+
+          <form id="register-topic-form" class="space-y-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">お題タイトル <span class="text-red-500">*</span></label>
+              <input type="text" id="topic-title-input" required maxlength="60" placeholder="例：一番料理が上手そうなのは誰？" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">カテゴリ</label>
+              <select id="topic-category-input" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="日常・性格">日常・性格</option>
+                <option value="もしもシリーズ">もしもシリーズ</option>
+                <option value="バトル・能力">バトル・能力</option>
+                <option value="学園・青春">学園・青春</option>
+                <option value="その他">その他</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">補足説明（任意）</label>
+              <textarea id="topic-desc-input" rows="3" maxlength="200" placeholder="シチュエーションの補足や投票の基準などがあれば記入してください（200文字以内）" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-600 flex items-start gap-2">
+              <i class="fa-solid fa-shield-halved text-brand-600 mt-0.5"></i>
+              <span>荒らし対策のため、投稿にはサーバー発行の端末認証ID（<span class="font-mono font-semibold break-all" id="form-device-id-preview">認証中...</span>）が紐付けられます。</span>
+            </div>
+
+            <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3 rounded-xl text-sm transition shadow-sm flex items-center justify-center gap-2">
+              <i class="fa-solid fa-paper-plane"></i>
+              <span>このお題を公開する</span>
+            </button>
+          </form>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- フッター -->
+  <footer class="bg-white border-t border-slate-200 mt-12 py-6 px-4 text-center text-xs text-slate-500">
+    <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+      <p>創作キャラ投票＆ランキングシステム（認証UID識別・サーバー規制機能搭載）</p>
+      <div class="flex items-center gap-4">
+        <button type="button" data-action="open-admin-login" class="text-slate-500 hover:text-brand-600 underline">
+          管理者ログイン
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- モーダル群（alert / confirm 不使用のカスタムUI）                       -->
+  <!-- ===================================================================== -->
+
+  <!-- 1. 投票モーダル（最大3人選択・投票者名入力対応） -->
+  <div id="vote-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div class="min-w-0 pr-2">
+          <span class="text-xs font-bold text-brand-600 uppercase tracking-wider">最大3人まで選択して投票</span>
+          <h3 id="vote-modal-topic-title" class="text-base sm:text-lg font-bold text-slate-900 mt-0.5 truncate">お題タイトル</h3>
+        </div>
+        <button type="button" data-action="close-vote-modal" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition shrink-0">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- 投票者名入力＆選択中スロット表示 -->
+      <div class="p-4 border-b border-slate-100 bg-slate-50 space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">投票者名（任意・20文字以内）</label>
+          <input type="text" id="vote-voter-name-input" maxlength="20" placeholder="未入力の場合は「匿名ユーザー」として記録されます" class="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+        </div>
+
+        <!-- 選択中の最大3人プレビュー（順位なし） -->
+        <div class="bg-white border border-brand-200 rounded-xl p-3">
+          <div class="flex items-center justify-between text-xs mb-2">
+            <span class="font-bold text-slate-800">選択中のキャラクター（最大3人・一律1票ずつ）</span>
+            <span id="vote-selected-count" class="font-bold text-brand-600">0 / 3人</span>
+          </div>
+          <div id="vote-selected-slots" class="grid grid-cols-3 gap-2"></div>
+        </div>
+
+        <input type="text" id="vote-char-filter" placeholder="キャラクター名で絞り込み..." class="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+      </div>
+
+      <div id="vote-candidates-list" class="p-4 overflow-y-auto space-y-2 flex-1"></div>
+
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span class="text-slate-500 truncate max-w-[180px]">ID: <code id="vote-modal-device-id" class="font-mono font-bold text-slate-700"></code></span>
+        <div class="flex items-center gap-2 ml-auto">
+          <button type="button" data-action="close-vote-modal" class="px-3.5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-xl transition">
+            キャンセル
+          </button>
+          <button type="button" id="submit-vote-btn" data-action="submit-multi-vote" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded-xl transition shadow-sm">
+            この内容で投票する
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 管理者ログインモーダル（Firebase Auth メール＋パスワード認証） -->
+  <div id="admin-login-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-slate-900 text-amber-400 flex items-center justify-center">
+            <i class="fa-solid fa-shield-halved"></i>
+          </div>
+          <h3 id="admin-modal-title" class="text-lg font-bold text-slate-900">管理者ログイン</h3>
+        </div>
+        <button type="button" data-action="close-admin-login" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- 初回セットアップ案内 -->
+      <div id="admin-setup-guide" class="hidden mb-4 space-y-3">
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-950 leading-relaxed space-y-2">
+          <p class="font-bold"><i class="fa-solid fa-circle-info text-amber-600 mr-1"></i>管理者の登録手順（Firebaseコンソール）</p>
+          <ol class="list-decimal list-inside space-y-1">
+            <li>Firebaseの <b>Authentication</b> で「メール/パスワード」を有効化し、管理者ユーザーを追加して <b>UID</b> をコピーします。</li>
+            <li><b>Firestore Database</b> で以下のドキュメントを作成します。</li>
+          </ol>
+          <div class="bg-white border border-amber-200 rounded-lg p-2.5 font-mono text-[11px] break-all space-y-1">
+            <div><span class="text-slate-500">パス:</span> artifacts/<span id="setup-guide-appid">sousaku-ranking-shared</span>/public/data/admins/<b>{コピーしたUID}</b></div>
+            <div><span class="text-slate-500">フィールド:</span> active = true (boolean)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 管理者ログインフォーム -->
+      <form id="admin-login-form" class="space-y-4">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Firebase Authentication で登録・許可された管理者用のメールアドレスとパスワードでログインしてください。
+        </p>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">管理者メールアドレス</label>
+          <input type="email" id="admin-email-input" required autocomplete="username" placeholder="admin@example.com" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-slate-800">
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">パスワード</label>
+          <input type="password" id="admin-password-input" required minlength="6" autocomplete="current-password" placeholder="パスワードを入力" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-slate-800">
+        </div>
+
+        <div id="admin-login-error" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2 font-medium">
+          ログインに失敗したか、このアカウントには管理者権限（adminsコレクション登録）が付与されていません。
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <button type="button" data-action="toggle-setup-guide" class="text-xs text-slate-500 hover:text-brand-600 underline">
+            管理者の登録方法
+          </button>
+          <div class="flex gap-2">
+            <button type="button" data-action="close-admin-login" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+              キャンセル
+            </button>
+            <button type="submit" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold rounded-xl transition">
+              ログインする
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. 管理者ダッシュボード（ID規制・統合セキュリティルール）モーダル -->
+  <div id="admin-panel-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-shield-halved text-amber-400"></i>
+          <h3 class="text-base sm:text-lg font-bold">管理者コントロールパネル（荒らし対策・規制管理）</h3>
+        </div>
+        <button type="button" data-action="close-admin-panel" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-6 flex-1">
+        <!-- 手動ID規制フォーム -->
+        <div class="bg-red-50/70 border border-red-200 rounded-2xl p-4">
+          <h4 class="text-sm font-bold text-red-800 mb-1 flex items-center gap-1.5">
+            <i class="fa-solid fa-ban"></i>
+            <span>端末ID（認証UID）を指定して規制（BAN）する</span>
+          </h4>
+          <p class="text-xs text-red-700/80 mb-3">規制されたUIDはサーバー側のセキュリティルールにより、あらゆる新規登録・投稿・投票・コメントの書き込みが拒否されます。</p>
+          <form id="manual-ban-form" class="flex flex-col sm:flex-row gap-2">
+            <input type="text" id="manual-ban-id-input" required placeholder="規制対象の端末ID（UID）" class="flex-1 px-3.5 py-2 bg-white border border-red-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-red-500">
+            <input type="text" id="manual-ban-reason-input" placeholder="規制理由（任意：荒らし行為など）" class="flex-1 px-3.5 py-2 bg-white border border-red-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
+            <button type="submit" class="bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-bold px-4 py-2 rounded-xl text-xs sm:text-sm whitespace-nowrap transition">
+              規制リストに追加
+            </button>
+          </form>
+        </div>
+
+        <!-- 規制中ID一覧 -->
+        <div>
+          <h4 class="text-sm font-bold text-slate-800 mb-2 flex items-center justify-between">
+            <span>現在規制中の端末ID一覧</span>
+            <span id="banned-count-badge" class="bg-slate-200 text-slate-700 text-xs px-2.5 py-0.5 rounded-full">0件</span>
+          </h4>
+          <div id="banned-ids-list" class="space-y-2 max-h-48 overflow-y-auto"></div>
+        </div>
+
+        <!-- アクティブ端末ID一覧 -->
+        <div>
+          <h4 class="text-sm font-bold text-slate-800 mb-1">サイト内で活動履歴のある端末ID</h4>
+          <p class="text-xs text-slate-500 mb-2">投稿・投票・コメントを行った認証UIDの一覧です。</p>
+          <div id="active-ids-list" class="space-y-2 max-h-48 overflow-y-auto"></div>
+        </div>
+
+        <!-- Firestoreセキュリティルール確認・コピー機能（修正・強化版） -->
+        <div class="border-t border-slate-200 pt-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div>
+              <h4 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                <i class="fa-solid fa-file-shield text-brand-600"></i>
+                <span>データベース保護ルール（Firestoreセキュリティルール）</span>
+              </h4>
+              <p class="text-xs text-slate-500 mt-0.5">Firebaseコンソールの「Firestore Database ＞ ルール」タブに貼り付けて公開してください。投票重複・規制リスト漏洩・不正昇格を完全に遮断します。</p>
+            </div>
+            <button type="button" data-action="copy-firestore-rules" class="bg-brand-600 hover:bg-brand-700 text-white font-bold px-3.5 py-1.5 rounded-xl text-xs transition flex items-center gap-1.5 shrink-0">
+              <i class="fa-regular fa-copy"></i>
+              <span>ルールをコピー</span>
+            </button>
+          </div>
+          <pre id="firestore-rules-code" class="bg-slate-900 text-slate-100 text-[11px] font-mono p-3.5 rounded-xl overflow-x-auto max-h-56 leading-relaxed select-all">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /artifacts/{appId}/public/data {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+      function isBanned() {
+        return isSignedIn() &amp;&amp; exists(/databases/$(database)/documents/artifacts/$(appId)/public/data/banned_ids/$(request.auth.uid));
+      }
+      function isAdmin() {
+        return isSignedIn()
+          &amp;&amp; exists(/databases/$(database)/documents/artifacts/$(appId)/public/data/admins/$(request.auth.uid))
+          &amp;&amp; get(/databases/$(database)/documents/artifacts/$(appId)/public/data/admins/$(request.auth.uid)).data.active == true;
+      }
+      // 配列内の要素がすべて異なるか検証（最大3件まで）
+      function hasUniqueCharIds(ids) {
+        return ids is list
+          &amp;&amp; ids.size() &gt;= 1
+          &amp;&amp; ids.size() &lt;= 3
+          &amp;&amp; (ids.size() &lt; 2 || ids[0] != ids[1])
+          &amp;&amp; (ids.size() &lt; 3 || (ids[0] != ids[2] &amp;&amp; ids[1] != ids[2]));
+      }
+
+      match /characters/{charId} {
+        allow read: if isSignedIn();
+        allow create: if isSignedIn() &amp;&amp; !isBanned() &amp;&amp; request.resource.data.deviceId == request.auth.uid;
+        allow update, delete: if isAdmin();
+      }
+      match /topics/{topicId} {
+        allow read: if isSignedIn();
+        allow create: if isSignedIn() &amp;&amp; !isBanned() &amp;&amp; request.resource.data.deviceId == request.auth.uid;
+        allow update, delete: if isAdmin();
+      }
+      match /votes/{voteId} {
+        allow read: if isSignedIn();
+        allow create, update: if isSignedIn()
+          &amp;&amp; !isBanned()
+          &amp;&amp; request.resource.data.deviceId == request.auth.uid
+          &amp;&amp; voteId == (request.resource.data.topicId + "_" + request.auth.uid)
+          &amp;&amp; hasUniqueCharIds(request.resource.data.charIds);
+        allow delete: if isAdmin();
+      }
+      match /comments/{commentId} {
+        allow read: if isSignedIn();
+        allow create: if isSignedIn() &amp;&amp; !isBanned() &amp;&amp; request.resource.data.deviceId == request.auth.uid;
+        allow update, delete: if isAdmin();
+      }
+      // 規制リストは本人の確認と管理者のみ閲覧可（一般ユーザーによる全件取得を防止）
+      match /banned_ids/{targetUid} {
+        allow read: if isSignedIn() &amp;&amp; (request.auth.uid == targetUid || isAdmin());
+        allow write: if isAdmin();
+      }
+      // 管理者権限はコンソールから登録されたUIDのみ許可（クライアントからの自己昇格を完全禁止）
+      match /admins/{uid} {
+        allow read: if isSignedIn() &amp;&amp; (request.auth.uid == uid || isAdmin());
+        allow write: if false;
+      }
+    }
+  }
+}</pre>
+        </div>
+      </div>
+
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button type="button" data-action="close-admin-panel" class="px-5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold rounded-xl transition">
+          閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. カスタム確認ダイアログモーダル -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl">
+      <h3 id="confirm-modal-title" class="text-base font-bold text-slate-900 mb-2">確認</h3>
+      <p id="confirm-modal-message" class="text-xs sm:text-sm text-slate-600 mb-5 leading-relaxed">実行してもよろしいですか？</p>
+      <div class="flex justify-end gap-2">
+        <button type="button" data-action="close-confirm-modal" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+          キャンセル
+        </button>
+        <button type="button" id="confirm-modal-ok-btn" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl transition">
+          実行する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, getDocs, setDoc, deleteDoc, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. クラウドデータベース設定＆初期状態
+    // =========================================================================
+    // ★外部公開する際は、下の CUSTOM_FIREBASE_CONFIG にFirebaseの設定オブジェクトを貼り付けてください
+    const CUSTOM_FIREBASE_CONFIG = null;
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'sousaku-ranking-shared';
+
+    function resolveFirebaseConfig() {
+      if (CUSTOM_FIREBASE_CONFIG && typeof CUSTOM_FIREBASE_CONFIG === 'object') {
+        return CUSTOM_FIREBASE_CONFIG;
+      }
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        try {
+          return typeof __firebase_config === 'string'
+            ? JSON.parse(__firebase_config)
+            : __firebase_config;
+        } catch (err) {
+          console.error('Firebase設定のJSON解析に失敗しました。ローカルモードへ移行します:', err);
+          return null;
+        }
+      }
+      return null;
+    }
+
+    const firebaseConfig = resolveFirebaseConfig();
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let isOnlineSynced = false;
+    let DEVICE_ID = '';
+    let unsubscribers = [];
+
+    const LOCAL_FALLBACK_KEY = 'sousaku_ranking_local_fallback_v5';
+    const LOCAL_DEVICE_ID_KEY = 'sousaku_ranking_local_device_id_v1';
+
+    const state = {
+      characters: [],
+      topics: [],
+      votes: [],
+      comments: [],
+      bannedIds: [],
+      isSelfBanned: false,
+      isAdmin: false,
+      selectedTopicId: null,
+      activeVoteTopicId: null,
+      selectedVoteCharIds: []
+    };
+
+    // =========================================================================
+    // 2. ユーティリティ＆状態チェック
+    // =========================================================================
+    function getOrCreatePersistentLocalDeviceId() {
+      try {
+        const saved = window.localStorage.getItem(LOCAL_DEVICE_ID_KEY);
+        if (saved && saved.startsWith('local_') && saved.length >= 10) {
+          return saved;
+        }
+        const generated = 'local_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36).slice(-4);
+        window.localStorage.setItem(LOCAL_DEVICE_ID_KEY, generated);
+        return generated;
+      } catch (e) {
+        return 'local_' + Math.random().toString(36).substring(2, 10);
+      }
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-red-600 text-white',
+        warning: 'bg-amber-500 text-slate-950',
+        info: 'bg-slate-800 text-white'
+      };
+      const icons = {
+        success: 'fa-circle-check',
+        error: 'fa-circle-exclamation',
+        warning: 'fa-triangle-exclamation',
+        info: 'fa-circle-info'
+      };
+      toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2.5 pointer-events-auto transition-all duration-300 transform translate-y-2 opacity-0`;
+      const iconEl = document.createElement('i');
+      iconEl.className = `fa-solid ${icons[type] || icons.info}`;
+      const spanEl = document.createElement('span');
+      spanEl.textContent = message;
+      toast.appendChild(iconEl);
+      toast.appendChild(spanEl);
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function isDeviceBanned(deviceId = DEVICE_ID) {
+      if (!deviceId) return false;
+      if (deviceId === DEVICE_ID && state.isSelfBanned) return true;
+      return state.bannedIds.some(b => b.deviceId === deviceId);
+    }
+
+    function checkActionAllowed() {
+      if (!DEVICE_ID) {
+        showToast('認証が完了するまで少々お待ちください。', 'warning');
+        return false;
+      }
+      if (isDeviceBanned(DEVICE_ID)) {
+        showToast('あなたの端末IDは管理者により規制されているため操作できません。', 'error');
+        return false;
+      }
+      return true;
+    }
+
+    function updateBanStatusUI() {
+      const banner = document.getElementById('ban-warning-banner');
+      if (!banner) return;
+      if (isDeviceBanned(DEVICE_ID)) {
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function formatDate(timestamp) {
+      if (!timestamp) return '';
+      const d = new Date(timestamp);
+      return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function saveLocalFallback() {
+      if (isOnlineSynced) return;
+      try {
+        window.localStorage.setItem(LOCAL_FALLBACK_KEY, JSON.stringify({
+          characters: state.characters,
+          topics: state.topics,
+          votes: state.votes,
+          comments: state.comments,
+          bannedIds: state.bannedIds
+        }));
+      } catch (e) {}
+    }
+
+    function loadLocalFallback() {
+      try {
+        const raw = window.localStorage.getItem(LOCAL_FALLBACK_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.characters)) state.characters = parsed.characters;
+        if (Array.isArray(parsed.topics)) state.topics = parsed.topics;
+        if (Array.isArray(parsed.votes)) state.votes = parsed.votes;
+        if (Array.isArray(parsed.comments)) state.comments = parsed.comments;
+        if (Array.isArray(parsed.bannedIds)) state.bannedIds = parsed.bannedIds;
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 3. UI描画関数
+    // =========================================================================
+    function switchTab(tabName) {
+      if (tabName === 'topics') {
+        state.selectedTopicId = null;
+      }
+      const sections = ['topics', 'characters', 'register'];
+      sections.forEach(sec => {
+        const el = document.getElementById(`section-${sec}`);
+        const btn = document.getElementById(`tab-btn-${sec}`);
+        if (!el || !btn) return;
+        if (sec === tabName) {
+          el.classList.remove('hidden');
+          btn.classList.add('border-brand-600', 'text-brand-600');
+          btn.classList.remove('border-transparent', 'text-slate-500');
+        } else {
+          el.classList.add('hidden');
+          btn.classList.remove('border-brand-600', 'text-brand-600');
+          btn.classList.add('border-transparent', 'text-slate-500');
+        }
+      });
+      if (tabName === 'topics') {
+        renderTopics();
+      }
+    }
+
+    function openTopicDetail(topicId) {
+      state.selectedTopicId = topicId;
+      renderTopics();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function closeTopicDetail() {
+      state.selectedTopicId = null;
+      renderTopics();
+    }
+
+    function renderTopics() {
+      const listView = document.getElementById('topics-list-view');
+      const detailView = document.getElementById('topic-detail-view');
+      const container = document.getElementById('topics-container');
+      const detailContainer = document.getElementById('topic-detail-container');
+      if (!listView || !detailView || !container || !detailContainer) return;
+
+      if (state.selectedTopicId) {
+        const targetTopic = state.topics.find(t => t.id === state.selectedTopicId);
+        if (!targetTopic) {
+          state.selectedTopicId = null;
+        } else {
+          listView.classList.add('hidden');
+          detailView.classList.remove('hidden');
+          renderTopicDetailContent(targetTopic, detailContainer);
+          return;
+        }
+      }
+
+      detailView.classList.add('hidden');
+      listView.classList.remove('hidden');
+
+      const sortMode = document.getElementById('topic-sort-select')?.value || 'newest';
+      const sortedTopics = [...state.topics].sort((a, b) => {
+        if (sortMode === 'popular') {
+          const votesA = state.votes.filter(v => v.topicId === a.id).length;
+          const votesB = state.votes.filter(v => v.topicId === b.id).length;
+          return votesB - votesA || (b.createdAt || 0) - (a.createdAt || 0);
+        }
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+
+      if (sortedTopics.length === 0) {
+        container.className = 'space-y-6';
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center shadow-sm">
+            <div class="w-14 h-14 rounded-2xl bg-brand-50 text-brand-500 flex items-center justify-center mx-auto mb-3 text-2xl">
+              <i class="fa-solid fa-ranking-star"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-900 mb-1">まだお題が投稿されていません</h3>
+            <p class="text-xs sm:text-sm text-slate-500 mb-5">まずは投票対象となる「キャラクター」を登録し、「新しいお題」を投稿してみましょう！</p>
+            <button type="button" data-action="switch-tab" data-tab="register" class="bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold px-5 py-2.5 rounded-xl transition shadow-sm">
+              <i class="fa-solid fa-plus mr-1.5"></i>キャラ登録・お題投稿画面へ
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      container.className = 'grid grid-cols-1 md:grid-cols-2 gap-4';
+      container.innerHTML = sortedTopics.map(topic => {
+        const topicVotes = state.votes.filter(v => v.topicId === topic.id);
+        const topicCommentsCount = state.comments.filter(c => c.topicId === topic.id).length;
+        const myVote = topicVotes.find(v => v.deviceId === DEVICE_ID);
+        const hasVoted = !!myVote;
+
+        return `
+          <article data-action="open-topic-detail" data-topic-id="${escapeHtml(topic.id)}" class="cursor-pointer group bg-white hover:border-brand-400 rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-4">
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span class="bg-brand-50 text-brand-700 border border-brand-200 text-xs font-bold px-2.5 py-0.5 rounded-lg">
+                  ${escapeHtml(topic.category || 'その他')}
+                </span>
+                <div class="flex items-center gap-1.5">
+                  ${hasVoted ? '<span class="bg-emerald-100 text-emerald-700 text-[11px] font-bold px-2 py-0.5 rounded-full"><i class="fa-solid fa-check mr-1"></i>投票済み</span>' : ''}
+                  <span class="text-xs text-slate-400">${formatDate(topic.createdAt)}</span>
+                </div>
+              </div>
+              <h3 class="text-base sm:text-lg font-bold text-slate-900 group-hover:text-brand-600 transition line-clamp-2">${escapeHtml(topic.title)}</h3>
+              ${topic.description ? `<p class="text-xs text-slate-500 mt-1.5 line-clamp-2 leading-relaxed">${escapeHtml(topic.description)}</p>` : ''}
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+              <div class="flex items-center gap-3 text-slate-500 font-medium">
+                <span><i class="fa-solid fa-users text-brand-500 mr-1"></i>投票: ${topicVotes.length}人</span>
+                <span><i class="fa-regular fa-comments text-slate-400 mr-1"></i>コメント: ${topicCommentsCount}件</span>
+              </div>
+              <span class="font-bold text-brand-600 group-hover:translate-x-0.5 transition inline-flex items-center gap-1">
+                <span>ランキング・詳細を見る</span>
+                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+              </span>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderTopicDetailContent(topic, container) {
+      const topicVotes = state.votes.filter(v => v.topicId === topic.id);
+      const totalBallots = topicVotes.length;
+      const myVote = topicVotes.find(v => v.deviceId === DEVICE_ID);
+      const myCharIds = myVote
+        ? (Array.isArray(myVote.charIds) ? myVote.charIds : (myVote.charId ? [myVote.charId] : []))
+        : [];
+
+      const counts = {};
+      let totalSelectedVotes = 0;
+
+      topicVotes.forEach(v => {
+        const ids = Array.isArray(v.charIds) ? v.charIds : (v.charId ? [v.charId] : []);
+        const uniqueIds = Array.from(new Set(ids));
+        uniqueIds.forEach(cid => {
+          if (!cid) return;
+          counts[cid] = (counts[cid] || 0) + 1;
+          totalSelectedVotes += 1;
+        });
+      });
+
+      const ranking = Object.entries(counts)
+        .map(([charId, count]) => ({
+          char: state.characters.find(c => c.id === charId),
+          count
+        }))
+        .filter(item => item.char)
+        .sort((a, b) => b.count - a.count);
+
+      const recentVotersHtml = topicVotes.length > 0 ? `
+        <div class="mt-4 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+          <span class="font-semibold text-slate-600"><i class="fa-solid fa-users-viewfinder mr-1"></i>投票者:</span>
+          ${topicVotes.slice(0, 15).map(v => {
+            const vName = v.voterName && v.voterName.trim() ? v.voterName.trim() : '匿名ユーザー';
+            return `<span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">${escapeHtml(vName)}</span>`;
+          }).join('')}
+          ${topicVotes.length > 15 ? `<span class="text-slate-400">ほか${topicVotes.length - 15}名</span>` : ''}
+        </div>
+      ` : '';
+
+      const adminBadgeHtml = state.isAdmin ? `
+        <div class="mt-4 pt-3 border-t border-dashed border-amber-300 bg-amber-50/70 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 text-slate-700 min-w-0">
+            <span class="font-bold text-amber-800 shrink-0"><i class="fa-solid fa-shield-halved mr-1"></i>投稿者ID:</span>
+            <code class="font-mono bg-white px-2 py-0.5 rounded border border-amber-200 truncate max-w-[160px]">${escapeHtml(topic.deviceId || '不明')}</code>
+            ${isDeviceBanned(topic.deviceId) ? '<span class="bg-red-600 text-white px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0">規制中</span>' : ''}
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${topic.deviceId && !isDeviceBanned(topic.deviceId) ? `
+              <button type="button" data-action="quick-ban" data-device-id="${escapeHtml(topic.deviceId)}" data-reason="不適切なお題投稿" class="bg-red-100 hover:bg-red-200 text-red-700 font-bold px-2.5 py-1 rounded-lg transition">
+                <i class="fa-solid fa-ban mr-1"></i>IDを規制
+              </button>
+            ` : ''}
+            <button type="button" data-action="delete-topic" data-topic-id="${escapeHtml(topic.id)}" class="bg-slate-800 hover:bg-slate-900 text-white font-bold px-2.5 py-1 rounded-lg transition">
+              <i class="fa-solid fa-trash mr-1"></i>お題を削除
+            </button>
+          </div>
+        </div>
+      ` : '';
+
+      const rankingHtml = ranking.length === 0 ? `
+        <div class="bg-slate-50 rounded-xl p-6 text-center text-xs sm:text-sm text-slate-500">
+          まだ投票がありません。好きなキャラクターを最大3人選んで最初の投票をしてみましょう！
+        </div>
+      ` : `
+        <div class="space-y-2.5">
+          ${ranking.map((item, idx) => {
+            const pct = totalSelectedVotes > 0 ? Math.round((item.count / totalSelectedVotes) * 100) : 0;
+            const rankNum = idx + 1;
+            const rankBadge = rankNum === 1
+              ? '<span class="w-6 h-6 rounded-full bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center shadow-sm"><i class="fa-solid fa-crown text-[11px]"></i></span>'
+              : rankNum === 2
+              ? '<span class="w-6 h-6 rounded-full bg-slate-300 text-slate-800 font-bold text-xs flex items-center justify-center">2</span>'
+              : rankNum === 3
+              ? '<span class="w-6 h-6 rounded-full bg-amber-700/80 text-white font-bold text-xs flex items-center justify-center">3</span>'
+              : `<span class="w-6 h-6 rounded-full bg-slate-100 text-slate-600 font-bold text-xs flex items-center justify-center">${rankNum}</span>`;
+
+            const isMyChoice = myCharIds.includes(item.char.id);
+            const initial = (item.char.name || '?').trim().charAt(0);
+
+            return `
+              <div class="p-3 rounded-xl border ${isMyChoice ? 'border-brand-400 bg-brand-50/40' : 'border-slate-100 bg-slate-50/60'}">
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    ${rankBadge}
+                    <div class="w-7 h-7 rounded-lg text-white font-bold text-xs flex items-center justify-center shrink-0" style="background-color: ${escapeHtml(item.char.color || '#7c3aed')}">
+                      ${escapeHtml(initial)}
+                    </div>
+                    <span class="font-bold text-sm text-slate-900 truncate">${escapeHtml(item.char.name)}</span>
+                    ${isMyChoice ? '<span class="bg-brand-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0">投票済み</span>' : ''}
+                  </div>
+                  <div class="text-right shrink-0">
+                    <span class="font-bold text-sm text-slate-900">${item.count}票</span>
+                    <span class="text-xs text-slate-500 ml-1">(${pct}%)</span>
+                  </div>
+                </div>
+                <div class="w-full h-2 bg-slate-200/80 rounded-full overflow-hidden">
+                  <div class="h-full rounded-full transition-all duration-500" style="width: ${pct}%; background-color: ${escapeHtml(item.char.color || '#7c3aed')}"></div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      const topicComments = state.comments
+        .filter(c => c.topicId === topic.id)
+        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
+      const commentsHtml = `
+        <div class="mt-6 pt-5 border-t border-slate-100">
+          <h4 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-1.5">
+            <i class="fa-regular fa-comments text-brand-600"></i>
+            <span>みんなのコメント（${topicComments.length}件）</span>
+          </h4>
+
+          <div class="space-y-2.5 mb-4 max-h-80 overflow-y-auto">
+            ${topicComments.length === 0
+              ? '<p class="text-xs text-slate-400 bg-slate-50 rounded-xl px-3.5 py-3">まだコメントはありません。推しポイントや感想を書き込んでみましょう！</p>'
+              : topicComments.map(cmt => `
+                <div class="bg-slate-50 border border-slate-100 rounded-xl px-3.5 py-2.5 text-xs">
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="font-bold text-slate-800 truncate">${escapeHtml(cmt.authorName || '匿名ユーザー')}</span>
+                      <span class="text-[11px] text-slate-400 shrink-0">${formatDate(cmt.createdAt)}</span>
+                    </div>
+                    ${state.isAdmin ? `
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <code class="font-mono text-[10px] bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded">${escapeHtml((cmt.deviceId || '').slice(0, 10))}...</code>
+                        ${cmt.deviceId && !isDeviceBanned(cmt.deviceId) ? `
+                          <button type="button" data-action="quick-ban" data-device-id="${escapeHtml(cmt.deviceId)}" data-reason="不適切なコメント投稿" class="text-red-600 hover:underline font-bold text-[11px]">規制</button>
+                        ` : ''}
+                        <button type="button" data-action="delete-comment" data-comment-id="${escapeHtml(cmt.id)}" class="text-slate-600 hover:text-red-600 font-bold text-[11px]">削除</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                  <p class="text-slate-700 whitespace-pre-line leading-relaxed">${escapeHtml(cmt.content)}</p>
+                </div>
+              `).join('')}
+          </div>
+
+          <form class="topic-comment-form flex flex-col sm:flex-row gap-2" data-topic-id="${escapeHtml(topic.id)}">
+            <input type="text" name="authorName" maxlength="20" placeholder="名前（任意）" class="sm:w-36 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <input type="text" name="content" required maxlength="200" placeholder="このお題へのコメントを入力（200文字以内）..." class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <button type="submit" class="bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white font-bold px-4 py-2 rounded-xl text-xs whitespace-nowrap transition">
+              送信
+            </button>
+          </form>
+        </div>
+      `;
+
+      container.innerHTML = `
+        <article class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-5">
+            <div>
+              <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                <span class="bg-brand-50 text-brand-700 border border-brand-200 text-xs font-bold px-2.5 py-0.5 rounded-lg">
+                  ${escapeHtml(topic.category || 'その他')}
+                </span>
+                <span class="text-xs text-slate-400">
+                  <i class="fa-regular fa-clock mr-1"></i>${formatDate(topic.createdAt)}
+                </span>
+                <span class="text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-lg">
+                  投票参加者: ${totalBallots}人（総得票 ${totalSelectedVotes}票）
+                </span>
+              </div>
+              <h3 class="text-lg sm:text-xl font-bold text-slate-900">${escapeHtml(topic.title)}</h3>
+              ${topic.description ? `<p class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">${escapeHtml(topic.description)}</p>` : ''}
+            </div>
+
+            <div class="shrink-0">
+              <button type="button" data-action="open-vote-modal" data-topic-id="${escapeHtml(topic.id)}" class="w-full sm:w-auto bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition shadow-sm flex items-center justify-center gap-2">
+                <i class="fa-solid fa-check-to-slot"></i>
+                <span>${myCharIds.length > 0 ? '投票内容を変更する' : '最大3人選んで投票する'}</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="mb-2 flex items-center justify-between">
+            <h4 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+              <i class="fa-solid fa-ranking-star text-brand-600"></i>
+              <span>投票ランキング</span>
+            </h4>
+          </div>
+
+          ${rankingHtml}
+          ${recentVotersHtml}
+          ${commentsHtml}
+          ${adminBadgeHtml}
+        </article>
+      `;
+    }
+
+    function renderCharacters() {
+      const container = document.getElementById('characters-container');
+      if (!container) return;
+
+      const keyword = (document.getElementById('char-search-input')?.value || '').trim().toLowerCase();
+      const filtered = state.characters
+        .filter(c => {
+          if (!keyword) return true;
+          return (c.name || '').toLowerCase().includes(keyword) ||
+                 (c.creator || '').toLowerCase().includes(keyword) ||
+                 (c.description || '').toLowerCase().includes(keyword);
+        })
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl border border-slate-200 p-10 text-center shadow-sm">
+            <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3 text-2xl">
+              <i class="fa-solid fa-users"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-900 mb-1">${keyword ? '検索条件に一致するキャラクターがいません' : 'まだキャラクターが登録されていません'}</h3>
+            <p class="text-xs sm:text-sm text-slate-500 mb-5">投票候補となるオリジナルキャラクターを登録してみましょう！</p>
+            <button type="button" data-action="switch-tab" data-tab="register" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold px-5 py-2.5 rounded-xl transition shadow-sm">
+              <i class="fa-solid fa-user-plus mr-1.5"></i>キャラクターを登録する
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(char => {
+        const initial = (char.name || '?').trim().charAt(0);
+        let totalSelections = 0;
+
+        state.votes.forEach(v => {
+          const ids = Array.isArray(v.charIds) ? v.charIds : (v.charId ? [v.charId] : []);
+          if (ids.includes(char.id)) {
+            totalSelections += 1;
+          }
+        });
+
+        const adminControls = state.isAdmin ? `
+          <div class="mt-3 pt-2.5 border-t border-dashed border-amber-300 bg-amber-50/70 rounded-xl p-2.5 text-xs space-y-2">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-amber-900 font-bold shrink-0">登録ID:</span>
+              <code class="font-mono bg-white px-1.5 py-0.5 rounded border border-amber-200 truncate max-w-[160px]">${escapeHtml(char.deviceId || '不明')}</code>
+            </div>
+            <div class="flex items-center justify-end gap-1.5">
+              ${char.deviceId && !isDeviceBanned(char.deviceId) ? `
+                <button type="button" data-action="quick-ban" data-device-id="${escapeHtml(char.deviceId)}" data-reason="不適切なキャラクター登録" class="bg-red-100 hover:bg-red-200 text-red-700 font-bold px-2 py-1 rounded-lg transition">
+                  IDを規制
+                </button>
+              ` : ''}
+              <button type="button" data-action="delete-character" data-char-id="${escapeHtml(char.id)}" class="bg-slate-800 hover:bg-slate-900 text-white font-bold px-2 py-1 rounded-lg transition">
+                キャラ削除
+              </button>
+            </div>
+          </div>
+        ` : '';
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+            <div>
+              <div class="flex items-center gap-3 mb-3">
+                <div class="w-12 h-12 rounded-2xl text-white font-bold text-lg flex items-center justify-center shrink-0 shadow-sm" style="background-color: ${escapeHtml(char.color || '#7c3aed')}">
+                  ${escapeHtml(initial)}
+                </div>
+                <div class="min-w-0">
+                  <h3 class="font-bold text-base text-slate-900 truncate">${escapeHtml(char.name)}</h3>
+                  <p class="text-xs text-slate-500 truncate">
+                    ${char.creator ? `作者: ${escapeHtml(char.creator)}` : '作者名未設定'}
+                  </p>
+                </div>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-line bg-slate-50 rounded-xl p-3 border border-slate-100">${escapeHtml(char.description)}</p>
+            </div>
+
+            <div>
+              <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                <span>累計得票数: <strong class="text-slate-800">${totalSelections}票</strong></span>
+                <span>${formatDate(char.createdAt)}</span>
+              </div>
+              ${adminControls}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      updateBanStatusUI();
+      renderTopics();
+      renderCharacters();
+      if (state.activeVoteTopicId) {
+        renderVoteCandidateList();
+      }
+      if (state.isAdmin) {
+        renderAdminPanelLists();
+      }
+    }
+
+    // =========================================================================
+    // 4. キャラクター登録・お題投稿・コメント・最大3人投票アクション（連打防止付き）
+    // =========================================================================
+    async function handleRegisterCharacter(event) {
+      event.preventDefault();
+      if (!checkActionAllowed()) return;
+
+      const submitBtn = event.target.querySelector('button[type="submit"]');
+      if (submitBtn?.disabled) return;
+
+      const name = document.getElementById('char-name-input').value.trim();
+      const creator = document.getElementById('char-creator-input').value.trim();
+      const color = document.getElementById('char-color-input').value;
+      const description = document.getElementById('char-desc-input').value.trim();
+
+      if (!name || !description) return;
+
+      if (submitBtn) submitBtn.disabled = true;
+
+      const id = 'char_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
+      const newChar = {
+        id,
+        name,
+        creator,
+        color,
+        description,
+        deviceId: DEVICE_ID,
+        createdAt: Date.now()
+      };
+
+      try {
+        if (isOnlineSynced && db) {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'characters', id), newChar);
+        } else {
+          state.characters.push(newChar);
+          saveLocalFallback();
+          renderAll();
+        }
+        document.getElementById('register-char-form').reset();
+        document.getElementById('char-color-input').value = '#7c3aed';
+        document.getElementById('char-color-label').textContent = '#7c3aed';
+        showToast(`キャラクター「${name}」を登録しました！`, 'success');
+        switchTab('characters');
+      } catch (err) {
+        console.error(err);
+        showToast('キャラクターの登録に失敗しました（規制中または権限エラー）。', 'error');
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    }
+
+    async function handleCreateTopic(event) {
+      event.preventDefault();
+      if (!checkActionAllowed()) return;
+
+      const submitBtn = event.target.querySelector('button[type="submit"]');
+      if (submitBtn?.disabled) return;
+
+      const title = document.getElementById('topic-title-input').value.trim();
+      const category = document.getElementById('topic-category-input').value;
+      const description = document.getElementById('topic-desc-input').value.trim();
+
+      if (!title) return;
+
+      if (submitBtn) submitBtn.disabled = true;
+
+      const id = 'topic_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
+      const newTopic = {
+        id,
+        title,
+        category,
+        description,
+        deviceId: DEVICE_ID,
+        createdAt: Date.now()
+      };
+
+      try {
+        if (isOnlineSynced && db) {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'topics', id), newTopic);
+        } else {
+          state.topics.push(newTopic);
+          saveLocalFallback();
+          renderAll();
+        }
+        document.getElementById('register-topic-form').reset();
+        showToast('新しいお題を公開しました！', 'success');
+        switchTab('topics');
+      } catch (err) {
+        console.error(err);
+        showToast('お題の投稿に失敗しました（規制中または権限エラー）。', 'error');
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    }
+
+    async function handleAddComment(topicId, authorName, content) {
+      if (!checkActionAllowed()) return false;
+      if (!topicId || !content.trim()) return false;
+
+      const id = 'cmt_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
+      const newComment = {
+        id,
+        topicId,
+        authorName: authorName.trim() || '匿名ユーザー',
+        content: content.trim(),
+        deviceId: DEVICE_ID,
+        createdAt: Date.now()
+      };
+
+      try {
+        if (isOnlineSynced && db) {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'comments', id), newComment);
+        } else {
+          state.comments.push(newComment);
+          saveLocalFallback();
+          renderAll();
+        }
+        showToast('コメントを投稿しました！', 'success');
+        return true;
+      } catch (err) {
+        console.error(err);
+        showToast('コメントの送信に失敗しました。入力内容は保持されています。', 'error');
+        return false;
+      }
+    }
+
+    // 最大3人選択式 投票モーダル関連
+    function openVoteModal(topicId) {
+      if (!checkActionAllowed()) return;
+
+      if (state.characters.length === 0) {
+        showToast('投票できるキャラクターがまだ登録されていません。先にキャラを登録してください！', 'warning');
+        switchTab('register');
+        return;
+      }
+
+      const topic = state.topics.find(t => t.id === topicId);
+      if (!topic) return;
+
+      state.activeVoteTopicId = topicId;
+      const existingVote = state.votes.find(v => v.topicId === topicId && v.deviceId === DEVICE_ID);
+      if (existingVote) {
+        const existingIds = Array.isArray(existingVote.charIds)
+          ? existingVote.charIds
+          : (existingVote.charId ? [existingVote.charId] : []);
+        state.selectedVoteCharIds = Array.from(new Set(existingIds))
+          .filter(id => state.characters.some(c => c.id === id))
+          .slice(0, 3);
+        document.getElementById('vote-voter-name-input').value = existingVote.voterName || '';
+      } else {
+        state.selectedVoteCharIds = [];
+        document.getElementById('vote-voter-name-input').value = '';
+      }
+
+      document.getElementById('vote-modal-topic-title').textContent = topic.title;
+      document.getElementById('vote-modal-device-id').textContent = DEVICE_ID;
+      document.getElementById('vote-char-filter').value = '';
+      renderVoteCandidateList();
+      document.getElementById('vote-modal').classList.remove('hidden');
+    }
+
+    function closeVoteModal() {
+      state.activeVoteTopicId = null;
+      state.selectedVoteCharIds = [];
+      document.getElementById('vote-modal').classList.add('hidden');
+    }
+
+    function toggleVoteCharSelection(charId) {
+      const idx = state.selectedVoteCharIds.indexOf(charId);
+      if (idx !== -1) {
+        state.selectedVoteCharIds.splice(idx, 1);
+      } else {
+        if (state.selectedVoteCharIds.length >= 3) {
+          showToast('投票できるのは最大3人までです。選択を解除してから選び直してください。', 'warning');
+          return;
+        }
+        state.selectedVoteCharIds.push(charId);
+      }
+      renderVoteCandidateList();
+    }
+
+    function renderVoteCandidateList() {
+      const container = document.getElementById('vote-candidates-list');
+      const slotsEl = document.getElementById('vote-selected-slots');
+      const countEl = document.getElementById('vote-selected-count');
+      if (!container || !slotsEl || !state.activeVoteTopicId) return;
+
+      if (countEl) {
+        countEl.textContent = `${state.selectedVoteCharIds.length} / 3人`;
+      }
+
+      slotsEl.innerHTML = [0, 1, 2].map(slotIdx => {
+        const cid = state.selectedVoteCharIds[slotIdx];
+        const char = cid ? state.characters.find(c => c.id === cid) : null;
+        if (!char) {
+          return `
+            <div class="border border-dashed border-slate-200 rounded-lg p-2 text-center bg-slate-50/70">
+              <div class="text-[10px] font-bold text-slate-400">枠 ${slotIdx + 1}</div>
+              <div class="text-xs text-slate-400 mt-0.5">未選択</div>
+            </div>
+          `;
+        }
+        return `
+          <button type="button" data-action="toggle-vote-char" data-char-id="${escapeHtml(char.id)}" title="クリックで解除" class="border border-brand-400 bg-brand-50 rounded-lg p-2 text-left relative group">
+            <div class="text-[10px] font-bold text-brand-700 flex items-center justify-between">
+              <span>選択中</span>
+              <i class="fa-solid fa-xmark text-slate-400 group-hover:text-red-500"></i>
+            </div>
+            <div class="text-xs font-bold text-slate-900 truncate mt-0.5">${escapeHtml(char.name)}</div>
+          </button>
+        `;
+      }).join('');
+
+      const filterText = (document.getElementById('vote-char-filter')?.value || '').trim().toLowerCase();
+      const candidates = state.characters.filter(c => {
+        if (!filterText) return true;
+        return (c.name || '').toLowerCase().includes(filterText) ||
+               (c.description || '').toLowerCase().includes(filterText);
+      });
+
+      if (candidates.length === 0) {
+        container.innerHTML = `<p class="text-center text-xs text-slate-500 py-6">該当するキャラクターが見つかりません。</p>`;
+        return;
+      }
+
+      container.innerHTML = candidates.map(char => {
+        const isSelected = state.selectedVoteCharIds.includes(char.id);
+        const initial = (char.name || '?').trim().charAt(0);
+        return `
+          <button type="button" data-action="toggle-vote-char" data-char-id="${escapeHtml(char.id)}"
+            class="w-full text-left p-3 rounded-xl border transition flex items-center justify-between gap-3 ${isSelected ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-500/20' : 'border-slate-200 hover:border-brand-400 hover:bg-slate-50'}">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl text-white font-bold text-sm flex items-center justify-center shrink-0" style="background-color: ${escapeHtml(char.color || '#7c3aed')}">
+                ${escapeHtml(initial)}
+              </div>
+              <div class="min-w-0">
+                <div class="font-bold text-sm text-slate-900 truncate">${escapeHtml(char.name)}</div>
+                <div class="text-xs text-slate-500 truncate">${escapeHtml(char.description)}</div>
+              </div>
+            </div>
+            <div class="shrink-0">
+              ${isSelected
+                ? '<span class="bg-brand-600 text-white text-xs font-bold px-2.5 py-1 rounded-lg"><i class="fa-solid fa-check mr-1"></i>選択中</span>'
+                : '<span class="bg-slate-100 text-slate-700 text-xs font-bold px-2.5 py-1 rounded-lg">選択する</span>'}
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    async function submitMultiVote() {
+      if (!checkActionAllowed()) return;
+      if (!state.activeVoteTopicId) return;
+
+      const submitBtn = document.getElementById('submit-vote-btn');
+      if (submitBtn?.disabled) return;
+
+      const uniqueCharIds = Array.from(new Set(state.selectedVoteCharIds)).slice(0, 3);
+      if (uniqueCharIds.length === 0) {
+        showToast('投票するキャラクターを1人以上（最大3人）選択してください。', 'warning');
+        return;
+      }
+
+      if (submitBtn) submitBtn.disabled = true;
+
+      const topicId = state.activeVoteTopicId;
+      const voterName = document.getElementById('vote-voter-name-input').value.trim() || '匿名ユーザー';
+      const voteDocId = `${topicId}_${DEVICE_ID}`;
+      const votePayload = {
+        id: voteDocId,
+        topicId,
+        charIds: uniqueCharIds,
+        voterName,
+        deviceId: DEVICE_ID,
+        updatedAt: Date.now()
+      };
+
+      try {
+        if (isOnlineSynced && db) {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'votes', voteDocId), votePayload);
+        } else {
+          const existingIdx = state.votes.findIndex(v => v.id === voteDocId);
+          if (existingIdx >= 0) {
+            state.votes[existingIdx] = votePayload;
+          } else {
+            state.votes.push(votePayload);
+          }
+          saveLocalFallback();
+          renderAll();
+        }
+        showToast(`${uniqueCharIds.length}人のキャラクターに投票しました！`, 'success');
+        closeVoteModal();
+      } catch (err) {
+        console.error(err);
+        showToast('投票の送信に失敗しました（規制中または通信エラー）。', 'error');
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    }
+
+    // =========================================================================
+    // 5. 管理者認証（Firebase Auth メール＋パスワード認証）
+    // =========================================================================
+    function openAdminLoginModal() {
+      if (state.isAdmin) {
+        openAdminPanelModal();
+        return;
+      }
+
+      if (!isOnlineSynced || !auth) {
+        showToast('ローカル動作モードでは管理者ログインを利用できません。Firebase設定を確認してください。', 'warning');
+        return;
+      }
+
+      const setupGuide = document.getElementById('admin-setup-guide');
+      const appIdLabel = document.getElementById('setup-guide-appid');
+
+      if (appIdLabel) appIdLabel.textContent = appId;
+      document.getElementById('admin-email-input').value = '';
+      document.getElementById('admin-password-input').value = '';
+      document.getElementById('admin-login-error').classList.add('hidden');
+      setupGuide.classList.add('hidden');
+      document.getElementById('admin-login-modal').classList.remove('hidden');
+    }
+
+    function closeAdminLoginModal() {
+      document.getElementById('admin-login-modal').classList.add('hidden');
+    }
+
+    function toggleSetupGuide() {
+      const setupGuide = document.getElementById('admin-setup-guide');
+      if (!setupGuide) return;
+      setupGuide.classList.toggle('hidden');
+    }
+
+    async function handleAdminLogin(event) {
+      event.preventDefault();
+      if (!isOnlineSynced || !auth || !db) return;
+
+      const submitBtn = event.target.querySelector('button[type="submit"]');
+      if (submitBtn?.disabled) return;
+
+      const email = document.getElementById('admin-email-input').value.trim();
+      const password = document.getElementById('admin-password-input').value;
+      if (!email || !password) return;
+
+      if (submitBtn) submitBtn.disabled = true;
+      document.getElementById('admin-login-error').classList.add('hidden');
+
+      try {
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        const adminUid = cred.user.uid;
+        const adminDocSnap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'admins', adminUid));
+
+        if (!adminDocSnap.exists() || adminDocSnap.data().active !== true) {
+          // 管理者リスト未登録のアカウントだった場合は即座に匿名ログインへ戻す
+          await signOut(auth);
+          await initOnlineSync();
+          document.getElementById('admin-login-error').classList.remove('hidden');
+          return;
+        }
+
+        currentUser = cred.user;
+        setDeviceIdDisplay(adminUid);
+        state.isAdmin = true;
+        closeAdminLoginModal();
+        document.getElementById('admin-email-display').textContent = email;
+        document.getElementById('admin-status-bar').classList.remove('hidden');
+        document.getElementById('header-admin-btn').innerHTML = '<i class="fa-solid fa-shield-halved text-amber-400"></i><span>管理パネル</span>';
+        subscribeBannedListForAdmin();
+        renderAll();
+        showToast('管理者としてログインしました。', 'success');
+      } catch (err) {
+        console.error('Admin login failed:', err);
+        document.getElementById('admin-login-error').classList.remove('hidden');
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    }
+
+    async function logoutAdmin() {
+      try {
+        if (auth) {
+          await signOut(auth);
+        }
+      } catch (err) {
+        console.error('Sign out error:', err);
+      }
+
+      state.isAdmin = false;
+      state.bannedIds = [];
+      document.getElementById('admin-status-bar').classList.add('hidden');
+      document.getElementById('header-admin-btn').innerHTML = '<i class="fa-solid fa-lock"></i><span>管理者ログイン</span>';
+      closeAdminPanelModal();
+      await initOnlineSync();
+      showToast('ログアウトし、一般参加モードに戻りました。', 'info');
+    }
+
+    function openAdminPanelModal() {
+      if (!state.isAdmin) return;
+      renderAdminPanelLists();
+      document.getElementById('admin-panel-modal').classList.remove('hidden');
+    }
+
+    function closeAdminPanelModal() {
+      document.getElementById('admin-panel-modal').classList.add('hidden');
+    }
+
+    function renderAdminPanelLists() {
+      const bannedListEl = document.getElementById('banned-ids-list');
+      const activeListEl = document.getElementById('active-ids-list');
+      const countBadge = document.getElementById('banned-count-badge');
+      if (!bannedListEl || !activeListEl) return;
+
+      if (countBadge) countBadge.textContent = `${state.bannedIds.length}件`;
+
+      if (state.bannedIds.length === 0) {
+        bannedListEl.innerHTML = `<p class="text-xs text-slate-400 bg-slate-50 rounded-xl p-3 text-center">現在規制中の端末IDはありません。</p>`;
+      } else {
+        bannedListEl.innerHTML = state.bannedIds.map(ban => `
+          <div class="flex items-center justify-between gap-2 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 text-xs">
+            <div class="min-w-0">
+              <code class="font-mono font-bold text-red-900 break-all">${escapeHtml(ban.deviceId)}</code>
+              <span class="text-red-700 ml-2">${escapeHtml(ban.reason || '理由なし')}</span>
+            </div>
+            <button type="button" data-action="unban-device" data-device-id="${escapeHtml(ban.deviceId)}" class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-bold px-3 py-1 rounded-lg transition shrink-0">
+              規制解除
+            </button>
+          </div>
+        `).join('');
+      }
+
+      const activeSet = new Set();
+      state.characters.forEach(c => c.deviceId && activeSet.add(c.deviceId));
+      state.topics.forEach(t => t.deviceId && activeSet.add(t.deviceId));
+      state.votes.forEach(v => v.deviceId && activeSet.add(v.deviceId));
+      state.comments.forEach(cm => cm.deviceId && activeSet.add(cm.deviceId));
+
+      const activeIds = Array.from(activeSet);
+      if (activeIds.length === 0) {
+        activeListEl.innerHTML = `<p class="text-xs text-slate-400 bg-slate-50 rounded-xl p-3 text-center">まだ活動履歴のある端末IDはありません。</p>`;
+      } else {
+        activeListEl.innerHTML = activeIds.map(id => {
+          const banned = isDeviceBanned(id);
+          const isSelf = id === DEVICE_ID;
+          return `
+            <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs">
+              <div class="flex items-center gap-2 min-w-0">
+                <code class="font-mono font-bold text-slate-800 truncate max-w-[200px]">${escapeHtml(id)}</code>
+                ${isSelf ? '<span class="bg-brand-100 text-brand-700 px-2 py-0.5 rounded font-bold text-[10px] shrink-0">現在のアカウント</span>' : ''}
+                ${banned ? '<span class="bg-red-600 text-white px-2 py-0.5 rounded font-bold text-[10px] shrink-0">規制中</span>' : ''}
+              </div>
+              <div class="shrink-0">
+                ${banned
+                  ? `<button type="button" data-action="unban-device" data-device-id="${escapeHtml(id)}" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold px-2.5 py-1 rounded-lg transition">解除</button>`
+                  : `<button type="button" data-action="quick-ban" data-device-id="${escapeHtml(id)}" data-reason="管理者による規制" class="bg-red-600 hover:bg-red-700 text-white font-bold px-2.5 py-1 rounded-lg transition">このIDを規制</button>`}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    async function quickBanDevice(targetId, reason = '荒らし行為') {
+      if (!state.isAdmin || !targetId) return;
+      const banObj = {
+        deviceId: targetId,
+        reason,
+        bannedAt: Date.now()
+      };
+
+      try {
+        if (isOnlineSynced && db) {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'banned_ids', targetId), banObj);
+        } else {
+          if (!isDeviceBanned(targetId)) {
+            state.bannedIds.push(banObj);
+            saveLocalFallback();
+          }
+          renderAll();
+        }
+        showToast(`端末ID「${targetId}」を規制リストに追加しました。`, 'warning');
+      } catch (err) {
+        console.error(err);
+        showToast('規制処理に失敗しました（管理者権限が必要です）。', 'error');
+      }
+    }
+
+    async function handleManualBanId(event) {
+      event.preventDefault();
+      if (!state.isAdmin) return;
+      const submitBtn = event.target.querySelector('button[type="submit"]');
+      if (submitBtn?.disabled) return;
+
+      const targetId = document.getElementById('manual-ban-id-input').value.trim();
+      const reason = document.getElementById('manual-ban-reason-input').value.trim() || '管理者による手動規制';
+      if (!targetId) return;
+
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        await quickBanDevice(targetId, reason);
+        document.getElementById('manual-ban-id-input').value = '';
+        document.getElementById('manual-ban-reason-input').value = '';
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    }
+
+    async function unbanDevice(targetId) {
+      if (!state.isAdmin || !targetId) return;
+      try {
+        if (isOnlineSynced && db) {
+          await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'banned_ids', targetId));
+        } else {
+          state.bannedIds = state.bannedIds.filter(b => b.deviceId !== targetId);
+          saveLocalFallback();
+          renderAll();
+        }
+        showToast(`端末ID「${targetId}」の規制を解除しました。`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('規制解除に失敗しました。', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 6. 削除確認モーダル処理（チャンク分割バッチ処理）
+    // =========================================================================
+    async function executeChunkedOperations(operations) {
+      if (!db || operations.length === 0) return;
+      const CHUNK_SIZE = 400;
+      for (let i = 0; i < operations.length; i += CHUNK_SIZE) {
+        const chunk = operations.slice(i, i + CHUNK_SIZE);
+        const batch = writeBatch(db);
+        chunk.forEach(op => {
+          if (op.type === 'delete') {
+            batch.delete(op.ref);
+          } else if (op.type === 'update') {
+            batch.update(op.ref, op.data);
+          }
+        });
+        await batch.commit();
+      }
+    }
+
+    let confirmCallback = null;
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-modal-title').textContent = title;
+      document.getElementById('confirm-modal-message').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      confirmCallback = null;
+      document.getElementById('confirm-modal').classList.add('hidden');
+    }
+
+    document.getElementById('confirm-modal-ok-btn').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      if (btn.disabled) return;
+      btn.disabled = true;
+      try {
+        if (typeof confirmCallback === 'function') {
+          await confirmCallback();
+        }
+      } finally {
+        btn.disabled = false;
+        closeConfirmModal();
+      }
+    });
+
+    function confirmDeleteTopic(topicId) {
+      if (!state.isAdmin) return;
+      openConfirmModal(
+        'お題の削除',
+        'このお題と、関連するすべての投票・コメントデータをサーバーから完全に削除しますか？',
+        async () => {
+          try {
+            if (isOnlineSynced && db) {
+              const [votesSnap, commentsSnap] = await Promise.all([
+                getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'votes')),
+                getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'comments'))
+              ]);
+              const ops = [
+                { type: 'delete', ref: doc(db, 'artifacts', appId, 'public', 'data', 'topics', topicId) }
+              ];
+              votesSnap.forEach(d => {
+                if (d.data().topicId === topicId) {
+                  ops.push({ type: 'delete', ref: d.ref });
+                }
+              });
+              commentsSnap.forEach(d => {
+                if (d.data().topicId === topicId) {
+                  ops.push({ type: 'delete', ref: d.ref });
+                }
+              });
+              await executeChunkedOperations(ops);
+            } else {
+              state.topics = state.topics.filter(t => t.id !== topicId);
+              state.votes = state.votes.filter(v => v.topicId !== topicId);
+              state.comments = state.comments.filter(c => c.topicId !== topicId);
+              saveLocalFallback();
+              renderAll();
+            }
+            showToast('お題と関連データをすべて削除しました。', 'info');
+          } catch (err) {
+            console.error(err);
+            showToast('削除に失敗しました（管理者権限が必要です）。', 'error');
+          }
+        }
+      );
+    }
+
+    function confirmDeleteCharacter(charId) {
+      if (!state.isAdmin) return;
+      openConfirmModal(
+        'キャラクターの削除',
+        'このキャラクターを削除し、各投票データからこのキャラクターの選択を除外しますか？',
+        async () => {
+          try {
+            if (isOnlineSynced && db) {
+              const votesSnap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'votes'));
+              const ops = [
+                { type: 'delete', ref: doc(db, 'artifacts', appId, 'public', 'data', 'characters', charId) }
+              ];
+              votesSnap.forEach(d => {
+                const vData = d.data();
+                const ids = Array.isArray(vData.charIds) ? vData.charIds : (vData.charId ? [vData.charId] : []);
+                if (ids.includes(charId)) {
+                  const remaining = ids.filter(id => id !== charId);
+                  if (remaining.length === 0) {
+                    ops.push({ type: 'delete', ref: d.ref });
+                  } else {
+                    ops.push({ type: 'update', ref: d.ref, data: { charIds: remaining } });
+                  }
+                }
+              });
+              await executeChunkedOperations(ops);
+            } else {
+              state.characters = state.characters.filter(c => c.id !== charId);
+              state.votes = state.votes
+                .map(v => {
+                  const ids = Array.isArray(v.charIds) ? v.charIds : (v.charId ? [v.charId] : []);
+                  return { ...v, charIds: ids.filter(id => id !== charId) };
+                })
+                .filter(v => v.charIds.length > 0);
+              saveLocalFallback();
+              renderAll();
+            }
+            showToast('キャラクターを削除しました。', 'info');
+          } catch (err) {
+            console.error(err);
+            showToast('削除に失敗しました（管理者権限が必要です）。', 'error');
+          }
+        }
+      );
+    }
+
+    function confirmDeleteComment(commentId) {
+      if (!state.isAdmin) return;
+      openConfirmModal(
+        'コメントの削除',
+        'このコメントを削除しますか？',
+        async () => {
+          try {
+            if (isOnlineSynced && db) {
+              await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'comments', commentId));
+            } else {
+              state.comments = state.comments.filter(c => c.id !== commentId);
+              saveLocalFallback();
+              renderAll();
+            }
+            showToast('コメントを削除しました。', 'info');
+          } catch (err) {
+            console.error(err);
+            showToast('コメント削除に失敗しました。', 'error');
+          }
+        }
+      );
+    }
+
+    function copyDeviceId() {
+      if (!DEVICE_ID) return;
+      copyTextToClipboard(DEVICE_ID, `端末ID「${DEVICE_ID}」をコピーしました！`);
+    }
+
+    function copyFirestoreRules() {
+      const preEl = document.getElementById('firestore-rules-code');
+      if (!preEl) return;
+      copyTextToClipboard(preEl.textContent, 'Firestoreセキュリティルールをコピーしました！Firebaseの「ルール」タブに貼り付けて公開してください。');
+    }
+
+    async function copyTextToClipboard(text, successMsg) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast(successMsg, 'success');
+          return;
+        } catch (err) {
+          // フォールバックへ
+        }
+      }
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg, 'success');
+      } catch (e) {
+        showToast('コピーに失敗しました。手動で選択してコピーしてください。', 'warning');
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+
+    // =========================================================================
+    // 7. イベントデリゲーション設定
+    // =========================================================================
+    document.addEventListener('click', (event) => {
+      const target = event.target.closest('[data-action]');
+      if (!target) return;
+
+      const action = target.dataset.action;
+      switch (action) {
+        case 'switch-tab':
+          switchTab(target.dataset.tab);
+          break;
+        case 'open-topic-detail':
+          openTopicDetail(target.dataset.topicId);
+          break;
+        case 'close-topic-detail':
+          closeTopicDetail();
+          break;
+        case 'copy-device-id':
+          copyDeviceId();
+          break;
+        case 'copy-firestore-rules':
+          copyFirestoreRules();
+          break;
+        case 'open-admin-login':
+          openAdminLoginModal();
+          break;
+        case 'close-admin-login':
+          closeAdminLoginModal();
+          break;
+        case 'toggle-setup-guide':
+          toggleSetupGuide();
+          break;
+        case 'open-admin-panel':
+          openAdminPanelModal();
+          break;
+        case 'close-admin-panel':
+          closeAdminPanelModal();
+          break;
+        case 'logout-admin':
+          logoutAdmin();
+          break;
+        case 'open-vote-modal':
+          openVoteModal(target.dataset.topicId);
+          break;
+        case 'close-vote-modal':
+          closeVoteModal();
+          break;
+        case 'toggle-vote-char':
+          toggleVoteCharSelection(target.dataset.charId);
+          break;
+        case 'submit-multi-vote':
+          submitMultiVote();
+          break;
+        case 'quick-ban':
+          quickBanDevice(target.dataset.deviceId, target.dataset.reason || '荒らし行為');
+          break;
+        case 'unban-device':
+          unbanDevice(target.dataset.deviceId);
+          break;
+        case 'delete-topic':
+          confirmDeleteTopic(target.dataset.topicId);
+          break;
+        case 'delete-character':
+          confirmDeleteCharacter(target.dataset.charId);
+          break;
+        case 'delete-comment':
+          confirmDeleteComment(target.dataset.commentId);
+          break;
+        case 'close-confirm-modal':
+          closeConfirmModal();
+          break;
+      }
+    });
+
+    document.getElementById('register-char-form')?.addEventListener('submit', handleRegisterCharacter);
+    document.getElementById('register-topic-form')?.addEventListener('submit', handleCreateTopic);
+    document.getElementById('admin-login-form')?.addEventListener('submit', handleAdminLogin);
+    document.getElementById('manual-ban-form')?.addEventListener('submit', handleManualBanId);
+
+    document.addEventListener('submit', async (event) => {
+      const form = event.target.closest('.topic-comment-form');
+      if (!form) return;
+      event.preventDefault();
+
+      const submitBtn = form.querySelector('button[type="submit"]');
+      if (submitBtn?.disabled) return;
+
+      const topicId = form.dataset.topicId;
+      const authorInput = form.querySelector('input[name="authorName"]');
+      const contentInput = form.querySelector('input[name="content"]');
+      if (!contentInput || !contentInput.value.trim()) return;
+
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        const isSuccess = await handleAddComment(topicId, authorInput ? authorInput.value : '', contentInput.value);
+        if (isSuccess) {
+          contentInput.value = '';
+        }
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    });
+
+    document.getElementById('topic-sort-select')?.addEventListener('change', renderTopics);
+    document.getElementById('char-search-input')?.addEventListener('input', renderCharacters);
+    document.getElementById('vote-char-filter')?.addEventListener('input', renderVoteCandidateList);
+    document.getElementById('char-color-input')?.addEventListener('input', (e) => {
+      document.getElementById('char-color-label').textContent = e.target.value;
+    });
+
+    // =========================================================================
+    // 8. オンライン同期ステータス更新＆サーバー認証初期化
+    // =========================================================================
+    function updateSyncBadge(online, label) {
+      const badge = document.getElementById('sync-status-badge');
+      const text = document.getElementById('sync-status-text');
+      if (!badge || !text) return;
+      if (online) {
+        badge.className = 'flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl px-2.5 py-1.5 text-xs font-medium';
+        badge.querySelector('span').className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+        text.textContent = label || 'オンライン同期中';
+      } else {
+        badge.className = 'flex items-center gap-1.5 bg-amber-50 border border-amber-200 text-amber-700 rounded-xl px-2.5 py-1.5 text-xs font-medium';
+        badge.querySelector('span').className = 'w-2 h-2 rounded-full bg-amber-500';
+        text.textContent = label || 'ローカル動作中';
+      }
+    }
+
+    function setDeviceIdDisplay(uid) {
+      DEVICE_ID = uid;
+      const headerEl = document.getElementById('header-device-id');
+      const formPreview = document.getElementById('form-device-id-preview');
+      if (headerEl) headerEl.textContent = DEVICE_ID;
+      if (formPreview) formPreview.textContent = DEVICE_ID;
+    }
+
+    function clearSubscriptions() {
+      unsubscribers.forEach(unsub => {
+        try { unsub(); } catch (e) {}
+      });
+      unsubscribers = [];
+    }
+
+    function subscribeBannedListForAdmin() {
+      if (!db || !state.isAdmin) return;
+      const bansCol = collection(db, 'artifacts', appId, 'public', 'data', 'banned_ids');
+      const unsub = onSnapshot(bansCol, (snap) => {
+        state.bannedIds = snap.docs.map(d => ({ deviceId: d.id, ...d.data() }));
+        renderAll();
+      }, (err) => console.error('Admin bans sync error:', err));
+      unsubscribers.push(unsub);
+    }
+
+    async function initOnlineSync() {
+      clearSubscriptions();
+
+      if (!firebaseConfig) {
+        setDeviceIdDisplay(getOrCreatePersistentLocalDeviceId());
+        loadLocalFallback();
+        updateSyncBadge(false, 'ローカル動作中（設定待ち）');
+        renderAll();
+        return;
+      }
+
+      try {
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else if (!auth.currentUser) {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        } else {
+          currentUser = auth.currentUser;
+        }
+
+        if (!currentUser) return;
+
+        setDeviceIdDisplay(currentUser.uid);
+        isOnlineSynced = true;
+        updateSyncBadge(true, 'オンライン同期中');
+
+        const charsCol = collection(db, 'artifacts', appId, 'public', 'data', 'characters');
+        const topicsCol = collection(db, 'artifacts', appId, 'public', 'data', 'topics');
+        const votesCol = collection(db, 'artifacts', appId, 'public', 'data', 'votes');
+        const commentsCol = collection(db, 'artifacts', appId, 'public', 'data', 'comments');
+        const myAdminDoc = doc(db, 'artifacts', appId, 'public', 'data', 'admins', DEVICE_ID);
+        const myBanDoc = doc(db, 'artifacts', appId, 'public', 'data', 'banned_ids', DEVICE_ID);
+
+        try {
+          const myAdminSnap = await getDoc(myAdminDoc);
+          if (myAdminSnap.exists() && myAdminSnap.data().active === true) {
+            state.isAdmin = true;
+            document.getElementById('admin-email-display').textContent = currentUser.email || '認証済み';
+            document.getElementById('admin-status-bar').classList.remove('hidden');
+            document.getElementById('header-admin-btn').innerHTML = '<i class="fa-solid fa-shield-halved text-amber-400"></i><span>管理パネル</span>';
+            subscribeBannedListForAdmin();
+          }
+        } catch (e) {
+          console.warn('Initial admin check skipped:', e);
+        }
+
+        unsubscribers.push(
+          onSnapshot(charsCol, (snap) => {
+            state.characters = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            renderAll();
+          }, (err) => console.error('Characters sync error:', err)),
+
+          onSnapshot(topicsCol, (snap) => {
+            state.topics = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            renderAll();
+          }, (err) => console.error('Topics sync error:', err)),
+
+          onSnapshot(votesCol, (snap) => {
+            state.votes = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            renderAll();
+          }, (err) => console.error('Votes sync error:', err)),
+
+          onSnapshot(commentsCol, (snap) => {
+            state.comments = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            renderTopics();
+          }, (err) => console.error('Comments sync error:', err)),
+
+          onSnapshot(myBanDoc, (snap) => {
+            state.isSelfBanned = snap.exists();
+            updateBanStatusUI();
+          }, (err) => console.error('Self ban status sync error:', err))
+        );
+
+      } catch (error) {
+        console.error('Online sync initialization failed:', error);
+        setDeviceIdDisplay(getOrCreatePersistentLocalDeviceId());
+        loadLocalFallback();
+        updateSyncBadge(false, '接続エラー（単体動作中）');
+        renderAll();
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initOnlineSync();
+    });
+  </script>
+</body>
+</html>
