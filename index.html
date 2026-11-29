@@ -1388,13 +1388,10 @@ service cloud.firestore {
       }).join('');
     }
 
-    function renderAll() {
+ 　function renderAll() {
       updateBanStatusUI();
       renderTopics();
       renderCharacters();
-      if (state.activeVoteTopicId) {
-        renderVoteCandidateList();
-      }
       if (state.isAdmin) {
         renderAdminPanelLists();
       }
