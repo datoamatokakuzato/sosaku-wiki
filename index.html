@@ -57,14 +57,14 @@
   <!-- 規制（BAN）中ユーザー向け警告バナー -->
   <div id="ban-warning-banner" class="hidden bg-red-600 text-white px-4 py-3 text-center text-sm font-medium shadow-md">
     <i class="fa-solid fa-ban mr-2"></i>
-    <span>あなたの端末ID（認証UID）は管理者により規制されています。閲覧のみ可能で、新規登録・投稿・投票・コメントは行えません。</span>
+    <span>あなたの端末ID（認証UID）は管理者により規制されています。閲覧のみ可能で、新規登録・編集・投稿・投票・コメントは行えません。</span>
   </div>
 
   <!-- 管理者ログイン中ステータスバー -->
   <div id="admin-status-bar" class="hidden bg-slate-900 text-amber-300 px-4 py-2 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2 shadow-sm">
     <div class="flex items-center gap-2 font-semibold">
       <i class="fa-solid fa-shield-halved text-amber-400"></i>
-      <span>管理者モード有効中（<span id="admin-email-display">認証済み</span>：投稿者のID確認・規制・削除が可能）</span>
+      <span>管理者モード有効中（<span id="admin-email-display">認証済み</span>：投稿者のID確認・規制・編集・削除が可能）</span>
     </div>
     <div class="flex items-center gap-2">
       <button type="button" data-action="open-admin-panel" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-3 py-1 rounded-lg text-xs transition">
@@ -148,11 +148,11 @@
           </div>
         </div>
 
-        <!-- お題カードリスト（一覧のみ表示） -->
+        <!-- お題カードリスト -->
         <div id="topics-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
       </div>
 
-      <!-- 1-B. お題詳細ビュー（選択したお題のランキング・投票・コメント） -->
+      <!-- 1-B. お題詳細ビュー -->
       <div id="topic-detail-view" class="hidden space-y-4">
         <div>
           <button type="button" data-action="close-topic-detail" class="inline-flex items-center gap-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold text-xs sm:text-sm px-4 py-2 rounded-xl transition shadow-sm">
@@ -169,7 +169,7 @@
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
         <div>
           <h2 class="text-base sm:text-lg font-bold text-slate-900">登録キャラクター名鑑</h2>
-          <p class="text-xs text-slate-500 mt-0.5">投票対象として登録されているオリジナルキャラクター一覧です。</p>
+          <p class="text-xs text-slate-500 mt-0.5">投票対象として登録されているオリジナルキャラクター一覧です。自分が登録したキャラは編集・削除できます。</p>
         </div>
         <div class="flex items-center gap-2 w-full sm:w-auto">
           <div class="relative flex-1 sm:w-64">
@@ -298,7 +298,7 @@
   </footer>
 
   <!-- ===================================================================== -->
-  <!-- モーダル群（alert / confirm 不使用のカスタムUI）                       -->
+  <!-- モーダル群                                                            -->
   <!-- ===================================================================== -->
 
   <!-- 1. 投票モーダル（最大3人選択・投票者名入力対応） -->
@@ -314,14 +314,12 @@
         </button>
       </div>
 
-      <!-- 投票者名入力＆選択中スロット表示 -->
       <div class="p-4 border-b border-slate-100 bg-slate-50 space-y-3">
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">投票者名（任意・20文字以内）</label>
           <input type="text" id="vote-voter-name-input" maxlength="20" placeholder="未入力の場合は「匿名ユーザー」として記録されます" class="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
         </div>
 
-        <!-- 選択中の最大3人プレビュー（順位なし） -->
         <div class="bg-white border border-brand-200 rounded-xl p-3">
           <div class="flex items-center justify-between text-xs mb-2">
             <span class="font-bold text-slate-800">選択中のキャラクター（最大3人・一律1票ずつ）</span>
@@ -349,7 +347,64 @@
     </div>
   </div>
 
-  <!-- 2. 管理者ログインモーダル（Firebase Auth メール＋パスワード認証） -->
+  <!-- 2. キャラクター編集モーダル（登録者本人・管理者用） -->
+  <div id="edit-char-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
+      <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-brand-100 text-brand-600 flex items-center justify-center">
+            <i class="fa-solid fa-pen-to-square"></i>
+          </div>
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-slate-900">キャラクター情報の編集</h3>
+            <p class="text-[11px] text-slate-500">登録済みのプロフィールやカラーを更新します</p>
+          </div>
+        </div>
+        <button type="button" data-action="close-edit-char-modal" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="edit-char-form" class="space-y-4">
+        <input type="hidden" id="edit-char-id-input">
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">キャラクター名 <span class="text-red-500">*</span></label>
+          <input type="text" id="edit-char-name-input" required maxlength="30" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">作者名</label>
+          <input type="text" id="edit-char-creator-input" maxlength="30" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">イメージカラー</label>
+          <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 w-44">
+            <input type="color" id="edit-char-color-input" value="#7c3aed" class="w-7 h-7 rounded cursor-pointer border-0 bg-transparent">
+            <span id="edit-char-color-label" class="text-xs font-mono text-slate-600">#7c3aed</span>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">性格・特徴・プロフィール <span class="text-red-500">*</span></label>
+          <textarea id="edit-char-desc-input" required rows="4" maxlength="200" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" data-action="close-edit-char-modal" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+            キャンセル
+          </button>
+          <button type="submit" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl transition shadow-sm flex items-center gap-1.5">
+            <i class="fa-solid fa-floppy-disk"></i>
+            <span>変更を保存する</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. 管理者ログインモーダル -->
   <div id="admin-login-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
       <div class="flex items-center justify-between mb-4">
@@ -364,7 +419,6 @@
         </button>
       </div>
 
-      <!-- 管理者ログインフォーム -->
       <form id="admin-login-form" class="space-y-4">
         <p class="text-xs text-slate-600 leading-relaxed">
           Firebase Authentication で登録・許可された管理者用のメールアドレスとパスワードでログインしてください。
@@ -396,7 +450,7 @@
     </div>
   </div>
   
-  <!-- 3. 管理者ダッシュボード（ID規制・統合セキュリティルール）モーダル -->
+  <!-- 4. 管理者ダッシュボードモーダル -->
   <div id="admin-panel-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
       <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
@@ -416,7 +470,7 @@
             <i class="fa-solid fa-ban"></i>
             <span>端末ID（認証UID）を指定して規制（BAN）する</span>
           </h4>
-          <p class="text-xs text-red-700/80 mb-3">規制されたUIDはサーバー側のセキュリティルールにより、あらゆる新規登録・投稿・投票・コメントの書き込みが拒否されます。</p>
+          <p class="text-xs text-red-700/80 mb-3">規制されたUIDはサーバー側のセキュリティルールにより、あらゆる新規登録・編集・投稿・投票・コメントの書き込みが拒否されます。</p>
           <form id="manual-ban-form" class="flex flex-col sm:flex-row gap-2">
             <input type="text" id="manual-ban-id-input" required placeholder="規制対象の端末ID（UID）" class="flex-1 px-3.5 py-2 bg-white border border-red-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-red-500">
             <input type="text" id="manual-ban-reason-input" placeholder="規制理由（任意：荒らし行為など）" class="flex-1 px-3.5 py-2 bg-white border border-red-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
@@ -442,7 +496,7 @@
           <div id="active-ids-list" class="space-y-2 max-h-48 overflow-y-auto"></div>
         </div>
 
-        <!-- Firestoreセキュリティルール確認・コピー機能（文字数・型検証強化版） -->
+        <!-- Firestoreセキュリティルール確認・コピー機能 -->
         <div class="border-t border-slate-200 pt-4">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <div>
@@ -450,14 +504,14 @@
                 <i class="fa-solid fa-file-shield text-brand-600"></i>
                 <span>データベース保護ルール（Firestoreセキュリティルール）</span>
               </h4>
-              <p class="text-xs text-slate-500 mt-0.5">Firebaseコンソールの「Firestore Database ＞ ルール」タブに貼り付けて公開してください。不正なデータサイズ・重複投票・規制リスト漏洩・不正昇格を完全に遮断します。</p>
+              <p class="text-xs text-slate-500 mt-0.5">Firebaseコンソールの「Firestore Database ＞ ルール」タブに貼り付けて公開してください。本人によるキャラ編集・削除および管理者のキャラ削除バグ解消に対応済みです。</p>
             </div>
             <button type="button" data-action="copy-firestore-rules" class="bg-brand-600 hover:bg-brand-700 text-white font-bold px-3.5 py-1.5 rounded-xl text-xs transition flex items-center gap-1.5 shrink-0">
               <i class="fa-regular fa-copy"></i>
               <span>ルールをコピー</span>
             </button>
           </div>
-         <pre id="firestore-rules-code" class="bg-slate-900 text-slate-100 text-[11px] font-mono p-3.5 rounded-xl overflow-x-auto max-h-56 leading-relaxed select-all">rules_version = '2';
+          <pre id="firestore-rules-code" class="bg-slate-900 text-slate-100 text-[11px] font-mono p-3.5 rounded-xl overflow-x-auto max-h-56 leading-relaxed select-all">rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /artifacts/{appId}/public/data {
@@ -536,7 +590,28 @@ service cloud.firestore {
           &amp;&amp; isValidHexColor(request.resource.data.color)
           &amp;&amp; isValidString(request.resource.data.description, 1, 200)
           &amp;&amp; isValidTimestamp(request.resource.data.createdAt);
-        allow update, delete: if isAdmin();
+        allow update: if (
+            isSignedIn()
+            &amp;&amp; !isBanned()
+            &amp;&amp; resource.data.deviceId == request.auth.uid
+            &amp;&amp; request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'creator', 'color', 'description', 'updatedAt'])
+            &amp;&amp; request.resource.data.id == resource.data.id
+            &amp;&amp; request.resource.data.deviceId == resource.data.deviceId
+            &amp;&amp; request.resource.data.createdAt == resource.data.createdAt
+            &amp;&amp; isValidString(request.resource.data.name, 1, 30)
+            &amp;&amp; isValidString(request.resource.data.creator, 0, 30)
+            &amp;&amp; isValidHexColor(request.resource.data.color)
+            &amp;&amp; isValidString(request.resource.data.description, 1, 200)
+          ) || (
+            isAdmin()
+            &amp;&amp; request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'creator', 'color', 'description', 'updatedAt'])
+            &amp;&amp; isValidString(request.resource.data.name, 1, 30)
+            &amp;&amp; isValidString(request.resource.data.creator, 0, 30)
+            &amp;&amp; isValidHexColor(request.resource.data.color)
+            &amp;&amp; isValidString(request.resource.data.description, 1, 200)
+          );
+        allow delete: if isAdmin()
+          &amp;&amp; (isSignedIn() &amp;&amp; !isBanned() &amp;&amp; resource.data.deviceId == request.auth.uid);
       }
 
       // =====================================================================
@@ -556,40 +631,44 @@ service cloud.firestore {
         allow update, delete: if isAdmin();
       }
 
- 
       // =====================================================================
       // 3. 投票データ (votes)
       // =====================================================================
       match /votes/{voteId} {
         allow read: if isSignedIn();
         allow create: if isSignedIn()
-          && !isBanned()
-          && request.resource.data.keys().hasOnly(['id', 'topicId', 'charIds', 'voterName', 'deviceId', 'updatedAt'])
-          && request.resource.data.id == voteId
-          && voteId == (request.resource.data.topicId + "_" + request.auth.uid)
-          && request.resource.data.deviceId == request.auth.uid
-          && topicExists(request.resource.data.topicId)
-          && isValidString(request.resource.data.voterName, 1, 20)
-          && isValidVoteCharIds(request.resource.data.charIds)
-          && isValidTimestamp(request.resource.data.updatedAt);
+          &amp;&amp; !isBanned()
+          &amp;&amp; request.resource.data.keys().hasOnly(['id', 'topicId', 'charIds', 'voterName', 'deviceId', 'updatedAt'])
+          &amp;&amp; request.resource.data.id == voteId
+          &amp;&amp; voteId == (request.resource.data.topicId + "_" + request.auth.uid)
+          &amp;&amp; request.resource.data.deviceId == request.auth.uid
+          &amp;&amp; topicExists(request.resource.data.topicId)
+          &amp;&amp; isValidString(request.resource.data.voterName, 1, 20)
+          &amp;&amp; isValidVoteCharIds(request.resource.data.charIds)
+          &amp;&amp; isValidTimestamp(request.resource.data.updatedAt);
         allow update: if (
             isSignedIn()
-            && !isBanned()
-            && request.resource.data.keys().hasOnly(['id', 'topicId', 'charIds', 'voterName', 'deviceId', 'updatedAt'])
-            && request.resource.data.id == voteId
-            && voteId == (request.resource.data.topicId + "_" + request.auth.uid)
-            && request.resource.data.deviceId == request.auth.uid
-            && topicExists(request.resource.data.topicId)
-            && isValidString(request.resource.data.voterName, 1, 20)
-            && isValidVoteCharIds(request.resource.data.charIds)
-            && isValidTimestamp(request.resource.data.updatedAt)
+            &amp;&amp; !isBanned()
+            &amp;&amp; request.resource.data.keys().hasOnly(['id', 'topicId', 'charIds', 'voterName', 'deviceId', 'updatedAt'])
+            &amp;&amp; request.resource.data.id == voteId
+            &amp;&amp; voteId == (request.resource.data.topicId + "_" + request.auth.uid)
+            &amp;&amp; request.resource.data.deviceId == request.auth.uid
+            &amp;&amp; topicExists(request.resource.data.topicId)
+            &amp;&amp; isValidString(request.resource.data.voterName, 1, 20)
+            &amp;&amp; isValidVoteCharIds(request.resource.data.charIds)
+            &amp;&amp; isValidTimestamp(request.resource.data.updatedAt)
           ) || (
-            // 管理者がキャラ削除時に該当キャラIDを除外するための更新を許可
-            isAdmin()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['charIds'])
-            && isValidVoteCharIds(request.resource.data.charIds)
+            // キャラ削除（管理者またはキャラ所有者）時に該当キャラIDを投票配列から除外する更新を許可
+            isSignedIn()
+            &amp;&amp; !isBanned()
+            &amp;&amp; request.resource.data.diff(resource.data).affectedKeys().hasOnly(['charIds'])
+            &amp;&amp; request.resource.data.charIds is list
+            &amp;&amp; request.resource.data.charIds.size() &gt;= 1
+            &amp;&amp; request.resource.data.charIds.size() &lt; resource.data.charIds.size()
+            &amp;&amp; resource.data.charIds.hasAll(request.resource.data.charIds)
           );
-        allow delete: if isAdmin();
+        allow delete: if isAdmin()
+          || (isSignedIn() &amp;&amp; !isBanned() &amp;&amp; resource.data.charIds is list &amp;&amp; resource.data.charIds.size() == 1);
       }
 
       // =====================================================================
@@ -642,7 +721,7 @@ service cloud.firestore {
     </div>
   </div>
 
-  <!-- 4. カスタム確認ダイアログモーダル -->
+  <!-- 5. カスタム確認ダイアログモーダル -->
   <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl">
       <h3 id="confirm-modal-title" class="text-base font-bold text-slate-900 mb-2">確認</h3>
@@ -664,7 +743,7 @@ service cloud.firestore {
   <script type="module">
     import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, getDoc, getDocs, setDoc, deleteDoc, onSnapshot, collection, query, where, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // =========================================================================
     // 1. クラウドデータベース設定＆初期状態
@@ -846,7 +925,7 @@ service cloud.firestore {
     }
 
     // =========================================================================
-    // 3. UI描画関数（入力状態保持対応）
+    // 3. UI描画関数
     // =========================================================================
     function switchTab(tabName) {
       if (tabName === 'topics') {
@@ -971,7 +1050,6 @@ service cloud.firestore {
     }
 
     function renderTopicDetailContent(topic, container) {
-      // 再描画前にコメントフォームの入力状態とフォーカス位置を退避
       let savedDraft = null;
       const existingForm = container.querySelector(`.topic-comment-form[data-topic-id="${CSS.escape(topic.id)}"]`);
       if (existingForm) {
@@ -1178,7 +1256,6 @@ service cloud.firestore {
         </article>
       `;
 
-      // 退避していたコメントフォームの入力内容とフォーカスを復元
       if (savedDraft) {
         const restoredForm = container.querySelector(`.topic-comment-form[data-topic-id="${CSS.escape(topic.id)}"]`);
         if (restoredForm) {
@@ -1240,13 +1317,36 @@ service cloud.firestore {
           }
         });
 
+        const isOwner = !!DEVICE_ID && char.deviceId === DEVICE_ID;
+
+        // 登録者本人用の編集・削除コントロール（管理者が自分のキャラを見る場合は下の管理者パネルに統合）
+        const ownerControls = (isOwner && !state.isAdmin) ? `
+          <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+            <span class="bg-brand-50 text-brand-700 border border-brand-200 font-bold px-2 py-0.5 rounded-md text-[11px]">
+              <i class="fa-solid fa-user-check mr-1"></i>自分のキャラ
+            </span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-action="open-edit-char-modal" data-char-id="${escapeHtml(char.id)}" class="bg-brand-100 hover:bg-brand-200 text-brand-700 font-bold px-2.5 py-1 rounded-lg transition">
+                <i class="fa-solid fa-pen mr-1"></i>編集
+              </button>
+              <button type="button" data-action="delete-character" data-char-id="${escapeHtml(char.id)}" class="bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-700 font-bold px-2.5 py-1 rounded-lg transition">
+                <i class="fa-solid fa-trash mr-1"></i>削除
+              </button>
+            </div>
+          </div>
+        ` : '';
+
+        // 管理者用の編集・削除・規制コントロール
         const adminControls = state.isAdmin ? `
           <div class="mt-3 pt-2.5 border-t border-dashed border-amber-300 bg-amber-50/70 rounded-xl p-2.5 text-xs space-y-2">
             <div class="flex items-center justify-between gap-1">
               <span class="text-amber-900 font-bold shrink-0">登録ID:</span>
               <code class="font-mono bg-white px-1.5 py-0.5 rounded border border-amber-200 truncate max-w-[160px]">${escapeHtml(char.deviceId || '不明')}</code>
             </div>
-            <div class="flex items-center justify-end gap-1.5">
+            <div class="flex flex-wrap items-center justify-end gap-1.5">
+              <button type="button" data-action="open-edit-char-modal" data-char-id="${escapeHtml(char.id)}" class="bg-brand-100 hover:bg-brand-200 text-brand-700 font-bold px-2 py-1 rounded-lg transition">
+                編集
+              </button>
               ${char.deviceId && !isDeviceBanned(char.deviceId) ? `
                 <button type="button" data-action="quick-ban" data-device-id="${escapeHtml(char.deviceId)}" data-reason="不適切なキャラクター登録" class="bg-red-100 hover:bg-red-200 text-red-700 font-bold px-2 py-1 rounded-lg transition">
                   IDを規制
@@ -1260,7 +1360,7 @@ service cloud.firestore {
         ` : '';
 
         return `
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+          <div class="bg-white rounded-2xl border ${isOwner ? 'border-brand-200' : 'border-slate-200'} p-5 shadow-sm flex flex-col justify-between">
             <div>
               <div class="flex items-center gap-3 mb-3">
                 <div class="w-12 h-12 rounded-2xl text-white font-bold text-lg flex items-center justify-center shrink-0 shadow-sm" style="background-color: ${escapeHtml(char.color || '#7c3aed')}">
@@ -1279,8 +1379,9 @@ service cloud.firestore {
             <div>
               <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
                 <span>累計得票数: <strong class="text-slate-800">${totalSelections}票</strong></span>
-                <span>${formatDate(char.createdAt)}</span>
+                <span>${formatDate(char.updatedAt || char.createdAt)}${char.updatedAt ? ' (編集済)' : ''}</span>
               </div>
+              ${ownerControls}
               ${adminControls}
             </div>
           </div>
@@ -1301,7 +1402,7 @@ service cloud.firestore {
     }
 
     // =========================================================================
-    // 4. キャラクター登録・お題投稿・コメント・最大3人投票アクション（連打防止付き）
+    // 4. キャラクター登録・編集・お題投稿・コメント・最大3人投票アクション
     // =========================================================================
     async function handleRegisterCharacter(event) {
       event.preventDefault();
@@ -1346,6 +1447,88 @@ service cloud.firestore {
       } catch (err) {
         console.error(err);
         showToast('キャラクターの登録に失敗しました（規制中または権限エラー）。', 'error');
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    }
+
+    // キャラクター編集モーダル関連
+    function openEditCharModal(charId) {
+      if (!checkActionAllowed()) return;
+      const char = state.characters.find(c => c.id === charId);
+      if (!char) return;
+
+      const isOwner = !!DEVICE_ID && char.deviceId === DEVICE_ID;
+      if (!isOwner && !state.isAdmin) {
+        showToast('自分が登録したキャラクターのみ編集できます。', 'error');
+        return;
+      }
+
+      document.getElementById('edit-char-id-input').value = char.id;
+      document.getElementById('edit-char-name-input').value = char.name || '';
+      document.getElementById('edit-char-creator-input').value = char.creator || '';
+      const validColor = /^#[0-9a-fA-F]{6}$/.test(char.color || '') ? char.color : '#7c3aed';
+      document.getElementById('edit-char-color-input').value = validColor;
+      document.getElementById('edit-char-color-label').textContent = validColor;
+      document.getElementById('edit-char-desc-input').value = char.description || '';
+
+      document.getElementById('edit-char-modal').classList.remove('hidden');
+    }
+
+    function closeEditCharModal() {
+      document.getElementById('edit-char-modal').classList.add('hidden');
+    }
+
+    async function handleEditCharacter(event) {
+      event.preventDefault();
+      if (!checkActionAllowed()) return;
+
+      const submitBtn = event.target.querySelector('button[type="submit"]');
+      if (submitBtn?.disabled) return;
+
+      const charId = document.getElementById('edit-char-id-input').value;
+      const name = document.getElementById('edit-char-name-input').value.trim();
+      const creator = document.getElementById('edit-char-creator-input').value.trim();
+      const color = document.getElementById('edit-char-color-input').value;
+      const description = document.getElementById('edit-char-desc-input').value.trim();
+
+      if (!charId || !name || !description) return;
+
+      const char = state.characters.find(c => c.id === charId);
+      if (!char) return;
+
+      const isOwner = !!DEVICE_ID && char.deviceId === DEVICE_ID;
+      if (!isOwner && !state.isAdmin) {
+        showToast('編集権限がありません。', 'error');
+        return;
+      }
+
+      if (submitBtn) submitBtn.disabled = true;
+
+      const updatedFields = {
+        name,
+        creator,
+        color,
+        description,
+        updatedAt: Date.now()
+      };
+
+      try {
+        if (isOnlineSynced && db) {
+          await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'characters', charId), updatedFields);
+        } else {
+          const idx = state.characters.findIndex(c => c.id === charId);
+          if (idx !== -1) {
+            state.characters[idx] = { ...state.characters[idx], ...updatedFields };
+          }
+          saveLocalFallback();
+          renderAll();
+        }
+        closeEditCharModal();
+        showToast(`キャラクター「${name}」の情報を更新しました！`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('キャラクターの更新に失敗しました（規制中または権限エラー）。', 'error');
       } finally {
         if (submitBtn) submitBtn.disabled = false;
       }
@@ -1601,7 +1784,7 @@ service cloud.firestore {
     }
 
     // =========================================================================
-    // 5. 管理者認証（Firebase Auth メール＋パスワード認証）
+    // 5. 管理者認証
     // =========================================================================
     function openAdminLoginModal() {
       if (state.isAdmin) {
@@ -1644,7 +1827,6 @@ service cloud.firestore {
         const adminDocSnap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'admins', adminUid));
 
         if (!adminDocSnap.exists() || adminDocSnap.data().active !== true) {
-          // 管理者リスト未登録のアカウントだった場合は即座に匿名ログインへ戻す
           await signOut(auth);
           await initOnlineSync();
           document.getElementById('admin-login-error').classList.remove('hidden');
@@ -1905,10 +2087,16 @@ service cloud.firestore {
     }
 
     function confirmDeleteCharacter(charId) {
-      if (!state.isAdmin) return;
+      const char = state.characters.find(c => c.id === charId);
+      if (!char) return;
+
+      const isOwner = !!DEVICE_ID && char.deviceId === DEVICE_ID;
+      if (!state.isAdmin && !isOwner) return;
+      if (!state.isAdmin && !checkActionAllowed()) return;
+
       openConfirmModal(
         'キャラクターの削除',
-        'このキャラクターを削除し、各投票データからこのキャラクターの選択を除外しますか？',
+        `「${char.name}」を削除し、各投票データからこのキャラクターの選択を除外しますか？`,
         async () => {
           try {
             if (isOnlineSynced && db) {
@@ -1917,20 +2105,21 @@ service cloud.firestore {
                 where('charIds', 'array-contains', charId)
               );
               const votesSnap = await getDocs(votesQuery);
-              const ops = [
-                { type: 'delete', ref: doc(db, 'artifacts', appId, 'public', 'data', 'characters', charId) }
-              ];
+              const voteOps = [];
               votesSnap.forEach(d => {
                 const vData = d.data();
                 const ids = Array.isArray(vData.charIds) ? vData.charIds : [];
                 const remaining = ids.filter(id => id !== charId);
                 if (remaining.length === 0) {
-                  ops.push({ type: 'delete', ref: d.ref });
+                  voteOps.push({ type: 'delete', ref: d.ref });
                 } else {
-                  ops.push({ type: 'update', ref: d.ref, data: { charIds: remaining } });
+                  voteOps.push({ type: 'update', ref: d.ref, data: { charIds: remaining } });
                 }
               });
-              await executeChunkedOperations(ops);
+
+              // 先に投票データ内の参照をクリーンアップしてからキャラクター本体を削除
+              await executeChunkedOperations(voteOps);
+              await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'characters', charId));
             } else {
               state.characters = state.characters.filter(c => c.id !== charId);
               state.votes = state.votes
@@ -1945,7 +2134,7 @@ service cloud.firestore {
             showToast('キャラクターを削除しました。', 'info');
           } catch (err) {
             console.error(err);
-            showToast('削除に失敗しました（管理者権限が必要です）。', 'error');
+            showToast('削除に失敗しました。Firestoreセキュリティルールが最新版か確認してください。', 'error');
           }
         }
       );
@@ -2062,6 +2251,12 @@ service cloud.firestore {
         case 'submit-multi-vote':
           submitMultiVote();
           break;
+        case 'open-edit-char-modal':
+          openEditCharModal(target.dataset.charId);
+          break;
+        case 'close-edit-char-modal':
+          closeEditCharModal();
+          break;
         case 'quick-ban':
           quickBanDevice(target.dataset.deviceId, target.dataset.reason || '荒らし行為');
           break;
@@ -2084,6 +2279,7 @@ service cloud.firestore {
     });
 
     document.getElementById('register-char-form')?.addEventListener('submit', handleRegisterCharacter);
+    document.getElementById('edit-char-form')?.addEventListener('submit', handleEditCharacter);
     document.getElementById('register-topic-form')?.addEventListener('submit', handleCreateTopic);
     document.getElementById('admin-login-form')?.addEventListener('submit', handleAdminLogin);
     document.getElementById('manual-ban-form')?.addEventListener('submit', handleManualBanId);
@@ -2117,6 +2313,9 @@ service cloud.firestore {
     document.getElementById('vote-char-filter')?.addEventListener('input', renderVoteCandidateList);
     document.getElementById('char-color-input')?.addEventListener('input', (e) => {
       document.getElementById('char-color-label').textContent = e.target.value;
+    });
+    document.getElementById('edit-char-color-input')?.addEventListener('input', (e) => {
+      document.getElementById('edit-char-color-label').textContent = e.target.value;
     });
 
     // =========================================================================
