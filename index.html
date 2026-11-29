@@ -575,7 +575,7 @@ service cloud.firestore {
           &amp;&amp; (ids.size() &lt; 3 || (ids[0] != ids[2] &amp;&amp; ids[1] != ids[2] &amp;&amp; characterExists(ids[2])));
       }
 
-      // =====================================================================
+     // =====================================================================
       // 1. キャラクター一覧 (characters)
       // =====================================================================
       match /characters/{charId} {
@@ -611,7 +611,7 @@ service cloud.firestore {
             &amp;&amp; isValidString(request.resource.data.description, 1, 200)
           );
         allow delete: if isAdmin()
-          &amp;&amp; (isSignedIn() &amp;&amp; !isBanned() &amp;&amp; resource.data.deviceId == request.auth.uid);
+          || (isSignedIn() &amp;&amp; !isBanned() &amp;&amp; resource.data.deviceId == request.auth.uid);
       }
 
       // =====================================================================
@@ -646,29 +646,17 @@ service cloud.firestore {
           &amp;&amp; isValidString(request.resource.data.voterName, 1, 20)
           &amp;&amp; isValidVoteCharIds(request.resource.data.charIds)
           &amp;&amp; isValidTimestamp(request.resource.data.updatedAt);
-        allow update: if (
-            isSignedIn()
-            &amp;&amp; !isBanned()
-            &amp;&amp; request.resource.data.keys().hasOnly(['id', 'topicId', 'charIds', 'voterName', 'deviceId', 'updatedAt'])
-            &amp;&amp; request.resource.data.id == voteId
-            &amp;&amp; voteId == (request.resource.data.topicId + "_" + request.auth.uid)
-            &amp;&amp; request.resource.data.deviceId == request.auth.uid
-            &amp;&amp; topicExists(request.resource.data.topicId)
-            &amp;&amp; isValidString(request.resource.data.voterName, 1, 20)
-            &amp;&amp; isValidVoteCharIds(request.resource.data.charIds)
-            &amp;&amp; isValidTimestamp(request.resource.data.updatedAt)
-          ) || (
-            // キャラ削除（管理者またはキャラ所有者）時に該当キャラIDを投票配列から除外する更新を許可
-            isSignedIn()
-            &amp;&amp; !isBanned()
-            &amp;&amp; request.resource.data.diff(resource.data).affectedKeys().hasOnly(['charIds'])
-            &amp;&amp; request.resource.data.charIds is list
-            &amp;&amp; request.resource.data.charIds.size() &gt;= 1
-            &amp;&amp; request.resource.data.charIds.size() &lt; resource.data.charIds.size()
-            &amp;&amp; resource.data.charIds.hasAll(request.resource.data.charIds)
-          );
-        allow delete: if isAdmin()
-          || (isSignedIn() &amp;&amp; !isBanned() &amp;&amp; resource.data.charIds is list &amp;&amp; resource.data.charIds.size() == 1);
+        allow update: if isSignedIn()
+          &amp;&amp; !isBanned()
+          &amp;&amp; request.resource.data.keys().hasOnly(['id', 'topicId', 'charIds', 'voterName', 'deviceId', 'updatedAt'])
+          &amp;&amp; request.resource.data.id == voteId
+          &amp;&amp; voteId == (request.resource.data.topicId + "_" + request.auth.uid)
+          &amp;&amp; request.resource.data.deviceId == request.auth.uid
+          &amp;&amp; topicExists(request.resource.data.topicId)
+          &amp;&amp; isValidString(request.resource.data.voterName, 1, 20)
+          &amp;&amp; isValidVoteCharIds(request.resource.data.charIds)
+          &amp;&amp; isValidTimestamp(request.resource.data.updatedAt);
+        allow delete: if isAdmin();
       }
 
       // =====================================================================
@@ -1072,19 +1060,20 @@ service cloud.firestore {
         ? (Array.isArray(myVote.charIds) ? myVote.charIds : (myVote.charId ? [myVote.charId] : []))
         : [];
 
-      const counts = {};
+    const counts = {};
       let totalSelectedVotes = 0;
+      const validCharIdSet = new Set(state.characters.map(c => c.id));
 
       topicVotes.forEach(v => {
         const ids = Array.isArray(v.charIds) ? v.charIds : (v.charId ? [v.charId] : []);
         const uniqueIds = Array.from(new Set(ids));
         uniqueIds.forEach(cid => {
-          if (!cid) return;
+          if (!cid || !validCharIdSet.has(cid)) return;
           counts[cid] = (counts[cid] || 0) + 1;
           totalSelectedVotes += 1;
         });
       });
-
+      
       const ranking = Object.entries(counts)
         .map(([charId, count]) => ({
           char: state.characters.find(c => c.id === charId),
@@ -2086,7 +2075,7 @@ service cloud.firestore {
       );
     }
 
-    function confirmDeleteCharacter(charId) {
+function confirmDeleteCharacter(charId) {
       const char = state.characters.find(c => c.id === charId);
       if (!char) return;
 
@@ -2096,38 +2085,13 @@ service cloud.firestore {
 
       openConfirmModal(
         'キャラクターの削除',
-        `「${char.name}」を削除し、各投票データからこのキャラクターの選択を除外しますか？`,
+        `「${char.name}」を削除しますか？（削除したキャラクターはランキング集計から自動的に除外されます）`,
         async () => {
           try {
             if (isOnlineSynced && db) {
-              const votesQuery = query(
-                collection(db, 'artifacts', appId, 'public', 'data', 'votes'),
-                where('charIds', 'array-contains', charId)
-              );
-              const votesSnap = await getDocs(votesQuery);
-              const voteOps = [];
-              votesSnap.forEach(d => {
-                const vData = d.data();
-                const ids = Array.isArray(vData.charIds) ? vData.charIds : [];
-                const remaining = ids.filter(id => id !== charId);
-                if (remaining.length === 0) {
-                  voteOps.push({ type: 'delete', ref: d.ref });
-                } else {
-                  voteOps.push({ type: 'update', ref: d.ref, data: { charIds: remaining } });
-                }
-              });
-
-              // 先に投票データ内の参照をクリーンアップしてからキャラクター本体を削除
-              await executeChunkedOperations(voteOps);
               await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'characters', charId));
             } else {
               state.characters = state.characters.filter(c => c.id !== charId);
-              state.votes = state.votes
-                .map(v => {
-                  const ids = Array.isArray(v.charIds) ? v.charIds : (v.charId ? [v.charId] : []);
-                  return { ...v, charIds: ids.filter(id => id !== charId) };
-                })
-                .filter(v => v.charIds.length > 0);
               saveLocalFallback();
               renderAll();
             }
