@@ -577,7 +577,7 @@ service cloud.firestore {
     // 1. クラウドデータベース設定＆初期状態
     // =========================================================================
     // ★外部公開する際は、下の CUSTOM_FIREBASE_CONFIG にFirebaseの設定オブジェクトを貼り付けてください
-    const CUSTOM_FIREBASE_CONFIG = const CUSTOM_FIREBASE_CONFIG = {
+  const CUSTOM_FIREBASE_CONFIG = {
     apiKey: "AIzaSyC1LAQfKwGUrT_cWtIxMKmXLWNnm4TtHd0",
     authDomain: "sousaku-558d8.firebaseapp.com",
     projectId: "sousaku-558d8",
@@ -585,7 +585,7 @@ service cloud.firestore {
     messagingSenderId: "1025960585327",
     appId: "1:1025960585327:web:3dc5ccd2bd427b7558059a",
     measurementId: "G-M1NEP3Q51X"
-};;
+};
 
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'sousaku-ranking-shared';
 
