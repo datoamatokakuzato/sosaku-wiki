@@ -556,21 +556,39 @@ service cloud.firestore {
         allow update, delete: if isAdmin();
       }
 
+ 
       // =====================================================================
       // 3. 投票データ (votes)
       // =====================================================================
       match /votes/{voteId} {
         allow read: if isSignedIn();
-        allow create, update: if isSignedIn()
-          &amp;&amp; !isBanned()
-          &amp;&amp; request.resource.data.keys().hasOnly(['id', 'topicId', 'charIds', 'voterName', 'deviceId', 'updatedAt'])
-          &amp;&amp; request.resource.data.id == voteId
-          &amp;&amp; voteId == (request.resource.data.topicId + "_" + request.auth.uid)
-          &amp;&amp; request.resource.data.deviceId == request.auth.uid
-          &amp;&amp; topicExists(request.resource.data.topicId)
-          &amp;&amp; isValidString(request.resource.data.voterName, 1, 20)
-          &amp;&amp; isValidVoteCharIds(request.resource.data.charIds)
-          &amp;&amp; isValidTimestamp(request.resource.data.updatedAt);
+        allow create: if isSignedIn()
+          && !isBanned()
+          && request.resource.data.keys().hasOnly(['id', 'topicId', 'charIds', 'voterName', 'deviceId', 'updatedAt'])
+          && request.resource.data.id == voteId
+          && voteId == (request.resource.data.topicId + "_" + request.auth.uid)
+          && request.resource.data.deviceId == request.auth.uid
+          && topicExists(request.resource.data.topicId)
+          && isValidString(request.resource.data.voterName, 1, 20)
+          && isValidVoteCharIds(request.resource.data.charIds)
+          && isValidTimestamp(request.resource.data.updatedAt);
+        allow update: if (
+            isSignedIn()
+            && !isBanned()
+            && request.resource.data.keys().hasOnly(['id', 'topicId', 'charIds', 'voterName', 'deviceId', 'updatedAt'])
+            && request.resource.data.id == voteId
+            && voteId == (request.resource.data.topicId + "_" + request.auth.uid)
+            && request.resource.data.deviceId == request.auth.uid
+            && topicExists(request.resource.data.topicId)
+            && isValidString(request.resource.data.voterName, 1, 20)
+            && isValidVoteCharIds(request.resource.data.charIds)
+            && isValidTimestamp(request.resource.data.updatedAt)
+          ) || (
+            // 管理者がキャラ削除時に該当キャラIDを除外するための更新を許可
+            isAdmin()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['charIds'])
+            && isValidVoteCharIds(request.resource.data.charIds)
+          );
         allow delete: if isAdmin();
       }
 
