@@ -362,22 +362,6 @@
         <button type="button" data-action="close-admin-login" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
           <i class="fa-solid fa-xmark"></i>
         </button>
-      </div>
-
-      <!-- 初回セットアップ案内 -->
-      <div id="admin-setup-guide" class="hidden mb-4 space-y-3">
-        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-950 leading-relaxed space-y-2">
-          <p class="font-bold"><i class="fa-solid fa-circle-info text-amber-600 mr-1"></i>管理者の登録手順（Firebaseコンソール）</p>
-          <ol class="list-decimal list-inside space-y-1">
-            <li>Firebaseの <b>Authentication</b> で「メール/パスワード」を有効化し、管理者ユーザーを追加して <b>UID</b> をコピーします。</li>
-            <li><b>Firestore Database</b> で以下のドキュメントを作成します。</li>
-          </ol>
-          <div class="bg-white border border-amber-200 rounded-lg p-2.5 font-mono text-[11px] break-all space-y-1">
-            <div><span class="text-slate-500">パス:</span> artifacts/<span id="setup-guide-appid">sousaku-ranking-shared</span>/public/data/admins/<b>{コピーしたUID}</b></div>
-            <div><span class="text-slate-500">フィールド:</span> active = true (boolean)</div>
-          </div>
-        </div>
-      </div>
 
       <!-- 管理者ログインフォーム -->
       <form id="admin-login-form" class="space-y-4">
