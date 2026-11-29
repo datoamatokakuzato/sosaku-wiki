@@ -349,7 +349,7 @@
     </div>
   </div>
 
-  <!-- 2. 管理者ログインモーダル（Firebase Auth メール＋パスワード認証） -->
+ <!-- 2. 管理者ログインモーダル（Firebase Auth メール＋パスワード認証） -->
   <div id="admin-login-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
       <div class="flex items-center justify-between mb-4">
@@ -362,6 +362,7 @@
         <button type="button" data-action="close-admin-login" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
           <i class="fa-solid fa-xmark"></i>
         </button>
+      </div>
 
       <!-- 管理者ログインフォーム -->
       <form id="admin-login-form" class="space-y-4">
@@ -383,23 +384,18 @@
           ログインに失敗したか、このアカウントには管理者権限（adminsコレクション登録）が付与されていません。
         </div>
 
-        <div class="flex items-center justify-between pt-2">
-          <button type="button" data-action="toggle-setup-guide" class="text-xs text-slate-500 hover:text-brand-600 underline">
-            管理者の登録方法
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" data-action="close-admin-login" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+            キャンセル
           </button>
-          <div class="flex gap-2">
-            <button type="button" data-action="close-admin-login" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
-              キャンセル
-            </button>
-            <button type="submit" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold rounded-xl transition">
-              ログインする
-            </button>
-          </div>
+          <button type="submit" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold rounded-xl transition">
+            ログインする
+          </button>
         </div>
       </form>
     </div>
   </div>
-
+  
   <!-- 3. 管理者ダッシュボード（ID規制・統合セキュリティルール）モーダル -->
   <div id="admin-panel-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
