@@ -2429,9 +2429,9 @@ service cloud.firestore {
             renderAll();
           }, (err) => console.error('Votes sync error:', err)),
 
-          onSnapshot(commentsCol, (snap) => {
+         onSnapshot(commentsCol, (snap) => {
             state.comments = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-            renderTopics();
+            renderAll();
           }, (err) => console.error('Comments sync error:', err)),
 
           onSnapshot(myBanDoc, (snap) => {
