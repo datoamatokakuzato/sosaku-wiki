@@ -1466,14 +1466,9 @@ service cloud.firestore {
         return;
       }
 
-      const setupGuide = document.getElementById('admin-setup-guide');
-      const appIdLabel = document.getElementById('setup-guide-appid');
-
-      if (appIdLabel) appIdLabel.textContent = appId;
       document.getElementById('admin-email-input').value = '';
       document.getElementById('admin-password-input').value = '';
       document.getElementById('admin-login-error').classList.add('hidden');
-      setupGuide.classList.add('hidden');
       document.getElementById('admin-login-modal').classList.remove('hidden');
     }
 
