@@ -457,77 +457,155 @@
               <span>ルールをコピー</span>
             </button>
           </div>
-          <pre id="firestore-rules-code" class="bg-slate-900 text-slate-100 text-[11px] font-mono p-3.5 rounded-xl overflow-x-auto max-h-56 leading-relaxed select-all">rules_version = '2';
+         <pre id="firestore-rules-code" class="bg-slate-900 text-slate-100 text-[11px] font-mono p-3.5 rounded-xl overflow-x-auto max-h-56 leading-relaxed select-all">rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /artifacts/{appId}/public/data {
+
+      // =====================================================================
+      // 共通ヘルパー関数
+      // =====================================================================
       function isSignedIn() {
         return request.auth != null;
       }
+
+      // 規制（BAN）されているか確認
       function isBanned() {
-        return isSignedIn() &amp;&amp; exists(/databases/$(database)/documents/artifacts/$(appId)/public/data/banned_ids/$(request.auth.uid));
+        return isSignedIn()
+          &amp;&amp; exists(/databases/$(database)/documents/artifacts/$(appId)/public/data/banned_ids/$(request.auth.uid));
       }
+
+      // 管理者権限を持っているか確認
       function isAdmin() {
         return isSignedIn()
           &amp;&amp; exists(/databases/$(database)/documents/artifacts/$(appId)/public/data/admins/$(request.auth.uid))
           &amp;&amp; get(/databases/$(database)/documents/artifacts/$(appId)/public/data/admins/$(request.auth.uid)).data.active == true;
       }
+
+      // 文字列の型と文字数制限の検証
       function isValidString(val, minLen, maxLen) {
         return val is string &amp;&amp; val.size() &gt;= minLen &amp;&amp; val.size() &lt;= maxLen;
       }
-      // 配列内の要素がすべて異なるか検証（最大3件まで）
-      function hasUniqueCharIds(ids) {
+
+      // タイムスタンプの改ざん防止（サーバー時刻の前後5分以内のみ許可）
+      function isValidTimestamp(ts) {
+        return ts is int
+          &amp;&amp; ts &gt;= (request.time.toMillis() - 300000)
+          &amp;&amp; ts &lt;= (request.time.toMillis() + 300000);
+      }
+
+      // カラーコード（#RRGGBB形式）の検証（CSSインジェクション対策）
+      function isValidHexColor(color) {
+        return color is string &amp;&amp; color.matches('^#[0-9a-fA-F]{6}$');
+      }
+
+      // キャラクターIDが実際に存在するか確認
+      function characterExists(charId) {
+        return charId is string
+          &amp;&amp; exists(/databases/$(database)/documents/artifacts/$(appId)/public/data/characters/$(charId));
+      }
+
+      // お題IDが実際に存在するか確認
+      function topicExists(topicId) {
+        return topicId is string
+          &amp;&amp; exists(/databases/$(database)/documents/artifacts/$(appId)/public/data/topics/$(topicId));
+      }
+
+      // 投票配列の検証（1〜3件、重複なし、かつすべて実在するキャラクターIDであること）
+      function isValidVoteCharIds(ids) {
         return ids is list
           &amp;&amp; ids.size() &gt;= 1
           &amp;&amp; ids.size() &lt;= 3
-          &amp;&amp; (ids.size() &lt; 2 || ids[0] != ids[1])
-          &amp;&amp; (ids.size() &lt; 3 || (ids[0] != ids[2] &amp;&amp; ids[1] != ids[2]));
+          &amp;&amp; characterExists(ids[0])
+          &amp;&amp; (ids.size() &lt; 2 || (ids[0] != ids[1] &amp;&amp; characterExists(ids[1])))
+          &amp;&amp; (ids.size() &lt; 3 || (ids[0] != ids[2] &amp;&amp; ids[1] != ids[2] &amp;&amp; characterExists(ids[2])));
       }
 
+      // =====================================================================
+      // 1. キャラクター一覧 (characters)
+      // =====================================================================
       match /characters/{charId} {
         allow read: if isSignedIn();
         allow create: if isSignedIn()
           &amp;&amp; !isBanned()
+          &amp;&amp; request.resource.data.keys().hasOnly(['id', 'name', 'creator', 'color', 'description', 'deviceId', 'createdAt'])
+          &amp;&amp; request.resource.data.id == charId
           &amp;&amp; request.resource.data.deviceId == request.auth.uid
           &amp;&amp; isValidString(request.resource.data.name, 1, 30)
           &amp;&amp; isValidString(request.resource.data.creator, 0, 30)
-          &amp;&amp; isValidString(request.resource.data.description, 1, 200);
+          &amp;&amp; isValidHexColor(request.resource.data.color)
+          &amp;&amp; isValidString(request.resource.data.description, 1, 200)
+          &amp;&amp; isValidTimestamp(request.resource.data.createdAt);
         allow update, delete: if isAdmin();
       }
+
+      // =====================================================================
+      // 2. お題一覧 (topics)
+      // =====================================================================
       match /topics/{topicId} {
         allow read: if isSignedIn();
         allow create: if isSignedIn()
           &amp;&amp; !isBanned()
+          &amp;&amp; request.resource.data.keys().hasOnly(['id', 'title', 'category', 'description', 'deviceId', 'createdAt'])
+          &amp;&amp; request.resource.data.id == topicId
           &amp;&amp; request.resource.data.deviceId == request.auth.uid
           &amp;&amp; isValidString(request.resource.data.title, 1, 60)
-          &amp;&amp; isValidString(request.resource.data.description, 0, 200);
+          &amp;&amp; request.resource.data.category in ['日常・性格', 'もしもシリーズ', 'バトル・能力', '学園・青春', 'その他']
+          &amp;&amp; isValidString(request.resource.data.description, 0, 200)
+          &amp;&amp; isValidTimestamp(request.resource.data.createdAt);
         allow update, delete: if isAdmin();
       }
+
+      // =====================================================================
+      // 3. 投票データ (votes)
+      // =====================================================================
       match /votes/{voteId} {
         allow read: if isSignedIn();
         allow create, update: if isSignedIn()
           &amp;&amp; !isBanned()
-          &amp;&amp; request.resource.data.deviceId == request.auth.uid
+          &amp;&amp; request.resource.data.keys().hasOnly(['id', 'topicId', 'charIds', 'voterName', 'deviceId', 'updatedAt'])
+          &amp;&amp; request.resource.data.id == voteId
           &amp;&amp; voteId == (request.resource.data.topicId + "_" + request.auth.uid)
+          &amp;&amp; request.resource.data.deviceId == request.auth.uid
+          &amp;&amp; topicExists(request.resource.data.topicId)
           &amp;&amp; isValidString(request.resource.data.voterName, 1, 20)
-          &amp;&amp; hasUniqueCharIds(request.resource.data.charIds);
+          &amp;&amp; isValidVoteCharIds(request.resource.data.charIds)
+          &amp;&amp; isValidTimestamp(request.resource.data.updatedAt);
         allow delete: if isAdmin();
       }
+
+      // =====================================================================
+      // 4. コメントデータ (comments)
+      // =====================================================================
       match /comments/{commentId} {
         allow read: if isSignedIn();
         allow create: if isSignedIn()
           &amp;&amp; !isBanned()
+          &amp;&amp; request.resource.data.keys().hasOnly(['id', 'topicId', 'authorName', 'content', 'deviceId', 'createdAt'])
+          &amp;&amp; request.resource.data.id == commentId
           &amp;&amp; request.resource.data.deviceId == request.auth.uid
+          &amp;&amp; topicExists(request.resource.data.topicId)
           &amp;&amp; isValidString(request.resource.data.authorName, 1, 20)
-          &amp;&amp; isValidString(request.resource.data.content, 1, 200);
+          &amp;&amp; isValidString(request.resource.data.content, 1, 200)
+          &amp;&amp; isValidTimestamp(request.resource.data.createdAt);
         allow update, delete: if isAdmin();
       }
-      // 規制リストは本人の確認と管理者のみ閲覧可（一般ユーザーによる全件取得を防止）
+
+      // =====================================================================
+      // 5. 規制リスト (banned_ids)
+      // =====================================================================
       match /banned_ids/{targetUid} {
         allow read: if isSignedIn() &amp;&amp; (request.auth.uid == targetUid || isAdmin());
-        allow write: if isAdmin();
+        allow create, update: if isAdmin()
+          &amp;&amp; request.resource.data.keys().hasOnly(['deviceId', 'reason', 'bannedAt'])
+          &amp;&amp; request.resource.data.deviceId == targetUid
+          &amp;&amp; isValidString(request.resource.data.reason, 0, 100);
+        allow delete: if isAdmin();
       }
-      // 管理者権限はコンソールから登録されたUIDのみ許可（クライアントからの自己昇格を完全禁止）
+
+      // =====================================================================
+      // 6. 管理者リスト (admins) - コンソールからのみ変更可能
+      // =====================================================================
       match /admins/{uid} {
         allow read: if isSignedIn() &amp;&amp; (request.auth.uid == uid || isAdmin());
         allow write: if false;
