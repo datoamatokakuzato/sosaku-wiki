@@ -349,7 +349,7 @@
     </div>
   </div>
 
- <!-- 2. 管理者ログインモーダル（Firebase Auth メール＋パスワード認証） -->
+  <!-- 2. 管理者ログインモーダル（Firebase Auth メール＋パスワード認証） -->
   <div id="admin-login-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
       <div class="flex items-center justify-between mb-4">
@@ -442,7 +442,7 @@
           <div id="active-ids-list" class="space-y-2 max-h-48 overflow-y-auto"></div>
         </div>
 
-        <!-- Firestoreセキュリティルール確認・コピー機能（修正・強化版） -->
+        <!-- Firestoreセキュリティルール確認・コピー機能（文字数・型検証強化版） -->
         <div class="border-t border-slate-200 pt-4">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <div>
@@ -450,7 +450,7 @@
                 <i class="fa-solid fa-file-shield text-brand-600"></i>
                 <span>データベース保護ルール（Firestoreセキュリティルール）</span>
               </h4>
-              <p class="text-xs text-slate-500 mt-0.5">Firebaseコンソールの「Firestore Database ＞ ルール」タブに貼り付けて公開してください。投票重複・規制リスト漏洩・不正昇格を完全に遮断します。</p>
+              <p class="text-xs text-slate-500 mt-0.5">Firebaseコンソールの「Firestore Database ＞ ルール」タブに貼り付けて公開してください。不正なデータサイズ・重複投票・規制リスト漏洩・不正昇格を完全に遮断します。</p>
             </div>
             <button type="button" data-action="copy-firestore-rules" class="bg-brand-600 hover:bg-brand-700 text-white font-bold px-3.5 py-1.5 rounded-xl text-xs transition flex items-center gap-1.5 shrink-0">
               <i class="fa-regular fa-copy"></i>
@@ -472,6 +472,9 @@ service cloud.firestore {
           &amp;&amp; exists(/databases/$(database)/documents/artifacts/$(appId)/public/data/admins/$(request.auth.uid))
           &amp;&amp; get(/databases/$(database)/documents/artifacts/$(appId)/public/data/admins/$(request.auth.uid)).data.active == true;
       }
+      function isValidString(val, minLen, maxLen) {
+        return val is string &amp;&amp; val.size() &gt;= minLen &amp;&amp; val.size() &lt;= maxLen;
+      }
       // 配列内の要素がすべて異なるか検証（最大3件まで）
       function hasUniqueCharIds(ids) {
         return ids is list
@@ -483,12 +486,21 @@ service cloud.firestore {
 
       match /characters/{charId} {
         allow read: if isSignedIn();
-        allow create: if isSignedIn() &amp;&amp; !isBanned() &amp;&amp; request.resource.data.deviceId == request.auth.uid;
+        allow create: if isSignedIn()
+          &amp;&amp; !isBanned()
+          &amp;&amp; request.resource.data.deviceId == request.auth.uid
+          &amp;&amp; isValidString(request.resource.data.name, 1, 30)
+          &amp;&amp; isValidString(request.resource.data.creator, 0, 30)
+          &amp;&amp; isValidString(request.resource.data.description, 1, 200);
         allow update, delete: if isAdmin();
       }
       match /topics/{topicId} {
         allow read: if isSignedIn();
-        allow create: if isSignedIn() &amp;&amp; !isBanned() &amp;&amp; request.resource.data.deviceId == request.auth.uid;
+        allow create: if isSignedIn()
+          &amp;&amp; !isBanned()
+          &amp;&amp; request.resource.data.deviceId == request.auth.uid
+          &amp;&amp; isValidString(request.resource.data.title, 1, 60)
+          &amp;&amp; isValidString(request.resource.data.description, 0, 200);
         allow update, delete: if isAdmin();
       }
       match /votes/{voteId} {
@@ -497,12 +509,17 @@ service cloud.firestore {
           &amp;&amp; !isBanned()
           &amp;&amp; request.resource.data.deviceId == request.auth.uid
           &amp;&amp; voteId == (request.resource.data.topicId + "_" + request.auth.uid)
+          &amp;&amp; isValidString(request.resource.data.voterName, 1, 20)
           &amp;&amp; hasUniqueCharIds(request.resource.data.charIds);
         allow delete: if isAdmin();
       }
       match /comments/{commentId} {
         allow read: if isSignedIn();
-        allow create: if isSignedIn() &amp;&amp; !isBanned() &amp;&amp; request.resource.data.deviceId == request.auth.uid;
+        allow create: if isSignedIn()
+          &amp;&amp; !isBanned()
+          &amp;&amp; request.resource.data.deviceId == request.auth.uid
+          &amp;&amp; isValidString(request.resource.data.authorName, 1, 20)
+          &amp;&amp; isValidString(request.resource.data.content, 1, 200);
         allow update, delete: if isAdmin();
       }
       // 規制リストは本人の確認と管理者のみ閲覧可（一般ユーザーによる全件取得を防止）
@@ -549,23 +566,22 @@ service cloud.firestore {
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, getDoc, getDocs, setDoc, deleteDoc, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, doc, getDoc, getDocs, setDoc, deleteDoc, onSnapshot, collection, query, where, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // =========================================================================
     // 1. クラウドデータベース設定＆初期状態
     // =========================================================================
-    // ★外部公開する際は、下の CUSTOM_FIREBASE_CONFIG にFirebaseの設定オブジェクトを貼り付けてください
-  const CUSTOM_FIREBASE_CONFIG = {
-    apiKey: "AIzaSyC1LAQfKwGUrT_cWtIxMKmXLWNnm4TtHd0",
-    authDomain: "sousaku-558d8.firebaseapp.com",
-    projectId: "sousaku-558d8",
-    storageBucket: "sousaku-558d8.firebasestorage.app",
-    messagingSenderId: "1025960585327",
-    appId: "1:1025960585327:web:3dc5ccd2bd427b7558059a",
-    measurementId: "G-M1NEP3Q51X"
-};
+    const CUSTOM_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyC1LAQfKwGUrT_cWtIxMKmXLWNnm4TtHd0",
+      authDomain: "sousaku-558d8.firebaseapp.com",
+      projectId: "sousaku-558d8",
+      storageBucket: "sousaku-558d8.firebasestorage.app",
+      messagingSenderId: "1025960585327",
+      appId: "1:1025960585327:web:3dc5ccd2bd427b7558059a",
+      measurementId: "G-M1NEP3Q51X"
+    };
 
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'sousaku-ranking-shared';
 
@@ -734,7 +750,7 @@ service cloud.firestore {
     }
 
     // =========================================================================
-    // 3. UI描画関数
+    // 3. UI描画関数（入力状態保持対応）
     // =========================================================================
     function switchTab(tabName) {
       if (tabName === 'topics') {
@@ -859,6 +875,22 @@ service cloud.firestore {
     }
 
     function renderTopicDetailContent(topic, container) {
+      // 再描画前にコメントフォームの入力状態とフォーカス位置を退避
+      let savedDraft = null;
+      const existingForm = container.querySelector(`.topic-comment-form[data-topic-id="${CSS.escape(topic.id)}"]`);
+      if (existingForm) {
+        const authorEl = existingForm.querySelector('input[name="authorName"]');
+        const contentEl = existingForm.querySelector('input[name="content"]');
+        const activeEl = document.activeElement;
+        savedDraft = {
+          authorName: authorEl ? authorEl.value : '',
+          content: contentEl ? contentEl.value : '',
+          focusedField: activeEl === authorEl ? 'authorName' : (activeEl === contentEl ? 'content' : null),
+          selectionStart: activeEl && typeof activeEl.selectionStart === 'number' ? activeEl.selectionStart : null,
+          selectionEnd: activeEl && typeof activeEl.selectionEnd === 'number' ? activeEl.selectionEnd : null
+        };
+      }
+
       const topicVotes = state.votes.filter(v => v.topicId === topic.id);
       const totalBallots = topicVotes.length;
       const myVote = topicVotes.find(v => v.deviceId === DEVICE_ID);
@@ -1049,6 +1081,26 @@ service cloud.firestore {
           ${adminBadgeHtml}
         </article>
       `;
+
+      // 退避していたコメントフォームの入力内容とフォーカスを復元
+      if (savedDraft) {
+        const restoredForm = container.querySelector(`.topic-comment-form[data-topic-id="${CSS.escape(topic.id)}"]`);
+        if (restoredForm) {
+          const authorEl = restoredForm.querySelector('input[name="authorName"]');
+          const contentEl = restoredForm.querySelector('input[name="content"]');
+          if (authorEl) authorEl.value = savedDraft.authorName;
+          if (contentEl) contentEl.value = savedDraft.content;
+          if (savedDraft.focusedField) {
+            const targetInput = restoredForm.querySelector(`input[name="${savedDraft.focusedField}"]`);
+            if (targetInput) {
+              targetInput.focus();
+              if (savedDraft.selectionStart !== null && savedDraft.selectionEnd !== null) {
+                targetInput.setSelectionRange(savedDraft.selectionStart, savedDraft.selectionEnd);
+              }
+            }
+          }
+        }
+      }
     }
 
     function renderCharacters() {
@@ -1476,12 +1528,6 @@ service cloud.firestore {
       document.getElementById('admin-login-modal').classList.add('hidden');
     }
 
-    function toggleSetupGuide() {
-      const setupGuide = document.getElementById('admin-setup-guide');
-      if (!setupGuide) return;
-      setupGuide.classList.toggle('hidden');
-    }
-
     async function handleAdminLogin(event) {
       event.preventDefault();
       if (!isOnlineSynced || !auth || !db) return;
@@ -1673,7 +1719,7 @@ service cloud.firestore {
     }
 
     // =========================================================================
-    // 6. 削除確認モーダル処理（チャンク分割バッチ処理）
+    // 6. 削除確認モーダル処理（クエリ絞り込み＆チャンク分割バッチ処理）
     // =========================================================================
     async function executeChunkedOperations(operations) {
       if (!db || operations.length === 0) return;
@@ -1728,23 +1774,23 @@ service cloud.firestore {
         async () => {
           try {
             if (isOnlineSynced && db) {
+              const votesQuery = query(
+                collection(db, 'artifacts', appId, 'public', 'data', 'votes'),
+                where('topicId', '==', topicId)
+              );
+              const commentsQuery = query(
+                collection(db, 'artifacts', appId, 'public', 'data', 'comments'),
+                where('topicId', '==', topicId)
+              );
               const [votesSnap, commentsSnap] = await Promise.all([
-                getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'votes')),
-                getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'comments'))
+                getDocs(votesQuery),
+                getDocs(commentsQuery)
               ]);
               const ops = [
                 { type: 'delete', ref: doc(db, 'artifacts', appId, 'public', 'data', 'topics', topicId) }
               ];
-              votesSnap.forEach(d => {
-                if (d.data().topicId === topicId) {
-                  ops.push({ type: 'delete', ref: d.ref });
-                }
-              });
-              commentsSnap.forEach(d => {
-                if (d.data().topicId === topicId) {
-                  ops.push({ type: 'delete', ref: d.ref });
-                }
-              });
+              votesSnap.forEach(d => ops.push({ type: 'delete', ref: d.ref }));
+              commentsSnap.forEach(d => ops.push({ type: 'delete', ref: d.ref }));
               await executeChunkedOperations(ops);
             } else {
               state.topics = state.topics.filter(t => t.id !== topicId);
@@ -1770,20 +1816,22 @@ service cloud.firestore {
         async () => {
           try {
             if (isOnlineSynced && db) {
-              const votesSnap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'votes'));
+              const votesQuery = query(
+                collection(db, 'artifacts', appId, 'public', 'data', 'votes'),
+                where('charIds', 'array-contains', charId)
+              );
+              const votesSnap = await getDocs(votesQuery);
               const ops = [
                 { type: 'delete', ref: doc(db, 'artifacts', appId, 'public', 'data', 'characters', charId) }
               ];
               votesSnap.forEach(d => {
                 const vData = d.data();
-                const ids = Array.isArray(vData.charIds) ? vData.charIds : (vData.charId ? [vData.charId] : []);
-                if (ids.includes(charId)) {
-                  const remaining = ids.filter(id => id !== charId);
-                  if (remaining.length === 0) {
-                    ops.push({ type: 'delete', ref: d.ref });
-                  } else {
-                    ops.push({ type: 'update', ref: d.ref, data: { charIds: remaining } });
-                  }
+                const ids = Array.isArray(vData.charIds) ? vData.charIds : [];
+                const remaining = ids.filter(id => id !== charId);
+                if (remaining.length === 0) {
+                  ops.push({ type: 'delete', ref: d.ref });
+                } else {
+                  ops.push({ type: 'update', ref: d.ref, data: { charIds: remaining } });
                 }
               });
               await executeChunkedOperations(ops);
@@ -1896,9 +1944,6 @@ service cloud.firestore {
           break;
         case 'close-admin-login':
           closeAdminLoginModal();
-          break;
-        case 'toggle-setup-guide':
-          toggleSetupGuide();
           break;
         case 'open-admin-panel':
           openAdminPanelModal();
@@ -2021,10 +2066,20 @@ service cloud.firestore {
       unsubscribers.push(unsub);
     }
 
+    function ensureFirebaseInitialized() {
+      if (!firebaseConfig) return false;
+      if (!auth || !db) {
+        const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+        auth = getAuth(app);
+        db = getFirestore(app);
+      }
+      return true;
+    }
+
     async function initOnlineSync() {
       clearSubscriptions();
 
-      if (!firebaseConfig) {
+      if (!ensureFirebaseInitialized()) {
         setDeviceIdDisplay(getOrCreatePersistentLocalDeviceId());
         loadLocalFallback();
         updateSyncBadge(false, 'ローカル動作中（設定待ち）');
@@ -2033,10 +2088,6 @@ service cloud.firestore {
       }
 
       try {
-        const app = initializeApp(firebaseConfig);
-        auth = getAuth(app);
-        db = getFirestore(app);
-
         if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
           const cred = await signInWithCustomToken(auth, __initial_auth_token);
           currentUser = cred.user;
@@ -2102,6 +2153,7 @@ service cloud.firestore {
 
       } catch (error) {
         console.error('Online sync initialization failed:', error);
+        isOnlineSynced = false;
         setDeviceIdDisplay(getOrCreatePersistentLocalDeviceId());
         loadLocalFallback();
         updateSyncBadge(false, '接続エラー（単体動作中）');
