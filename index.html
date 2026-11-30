@@ -732,7 +732,16 @@ service cloud.firestore {
 
   <script type="module">
     import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { 
+  getAuth, 
+  signInAnonymously, 
+  signInWithCustomToken, 
+  signInWithEmailAndPassword, 
+  signOut,
+  setPersistence,
+  browserLocalPersistence,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // =========================================================================
@@ -2364,32 +2373,46 @@ service cloud.firestore {
     }
 
     async function initOnlineSync() {
-      clearSubscriptions();
-      isOnlineSynced = false;
-      state.isSelfBanned = false;
+  clearSubscriptions();
+  isOnlineSynced = false;
+  state.isSelfBanned = false;
 
-      if (!ensureFirebaseInitialized()) {
-        setDeviceIdDisplay(getOrCreatePersistentLocalDeviceId());
-        loadLocalFallback();
-        updateSyncBadge(false, 'ローカル動作中（設定待ち）');
-        renderAll();
-        return;
-      }
+  if (!ensureFirebaseInitialized()) {
+    setDeviceIdDisplay(getOrCreatePersistentLocalDeviceId());
+    loadLocalFallback();
+    updateSyncBadge(false, 'ローカル動作中（設定待ち）');
+    renderAll();
+    return;
+  }
 
-      try {
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          const cred = await signInWithCustomToken(auth, __initial_auth_token);
-          currentUser = cred.user;
-        } else if (!auth.currentUser) {
-          const cred = await signInAnonymously(auth);
-          currentUser = cred.user;
-        } else {
-          currentUser = auth.currentUser;
-        }
+  try {
+    // ★ここを追加：認証状態をブラウザ（端末）に永続保存する設定
+    await setPersistence(auth, browserLocalPersistence);
 
-        if (!currentUser) return;
+    // ★既存のログイン状態が復元されるのを待つ
+    const existingUser = await new Promise((resolve) => {
+      const unsubscribe = onAuthStateChanged(auth, (user) => {
+        unsubscribe();
+        resolve(user);
+      });
+    });
 
-        setDeviceIdDisplay(currentUser.uid);
+    if (existingUser) {
+      // すでにこのスマホ・ブラウザで発行済みのIDがあればそれをそのまま使う！
+      currentUser = existingUser;
+    } else if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+      const cred = await signInWithCustomToken(auth, __initial_auth_token);
+      currentUser = cred.user;
+    } else {
+      // 初回アクセス時のみ新しい匿名UIDを発行
+      const cred = await signInAnonymously(auth);
+      currentUser = cred.user;
+    }
+
+    if (!currentUser) return;
+
+    
+    setDeviceIdDisplay(currentUser.uid);
         isOnlineSynced = true;
         updateSyncBadge(true, 'オンライン同期中');
 
