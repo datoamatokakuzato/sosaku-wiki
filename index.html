@@ -89,7 +89,7 @@
         </div>
       </div>
 
-      <!-- 端末認証IDバッジ＆管理者ボタン -->
+      <!-- 端末認証IDバッジ＆ID引き継ぎ＆管理者ボタン -->
       <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
         <div id="sync-status-badge" class="flex items-center gap-1.5 bg-amber-50 border border-amber-200 text-amber-700 rounded-xl px-2.5 py-1.5 text-xs font-medium">
           <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
@@ -98,11 +98,17 @@
 
         <div class="flex items-center gap-1.5 bg-slate-100 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
           <span class="text-slate-500 font-medium">端末ID:</span>
-          <code id="header-device-id" class="font-mono font-bold text-slate-800 select-all max-w-[130px] sm:max-w-[180px] truncate">認証中...</code>
-          <button type="button" data-action="copy-device-id" title="端末IDをコピー" class="ml-1 text-slate-500 hover:text-brand-600 p-1 rounded-md transition">
+          <code id="header-device-id" class="font-mono font-bold text-slate-800 select-all max-w-[110px] sm:max-w-[150px] truncate">認証中...</code>
+          <span id="linked-id-badge" class="hidden bg-brand-100 text-brand-700 text-[10px] font-bold px-1.5 py-0.5 rounded">連携済</span>
+          <button type="button" data-action="copy-device-id" title="端末IDをコピー" class="ml-0.5 text-slate-500 hover:text-brand-600 p-1 rounded-md transition">
             <i class="fa-regular fa-copy"></i>
           </button>
         </div>
+
+        <button type="button" data-action="open-transfer-modal" class="flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold px-3 py-2 rounded-xl transition shadow-sm">
+          <i class="fa-solid fa-key"></i>
+          <span>ID引き継ぎ</span>
+        </button>
 
         <button type="button" id="header-admin-btn" data-action="open-admin-login" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium px-3 py-2 rounded-xl transition shadow-sm">
           <i class="fa-solid fa-lock"></i>
@@ -288,8 +294,11 @@
   <!-- フッター -->
   <footer class="bg-white border-t border-slate-200 mt-12 py-6 px-4 text-center text-xs text-slate-500">
     <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-      <p>創作キャラ投票＆ランキングシステム（認証UID識別・サーバー規制機能搭載）</p>
+      <p>創作キャラ投票＆ランキングシステム（認証UID識別・ID引き継ぎ・サーバー規制機能搭載）</p>
       <div class="flex items-center gap-4">
+        <button type="button" data-action="open-transfer-modal" class="text-slate-500 hover:text-brand-600 underline">
+          ID引き継ぎ設定・ログイン
+        </button>
         <button type="button" data-action="open-admin-login" class="text-slate-500 hover:text-brand-600 underline">
           管理者ログイン
         </button>
@@ -727,21 +736,118 @@ service cloud.firestore {
     </div>
   </div>
 
+  <!-- 6. ID引き継ぎ設定・ログインモーダル -->
+  <div id="transfer-modal" data-modal-backdrop class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-brand-100 text-brand-600 flex items-center justify-center">
+            <i class="fa-solid fa-key"></i>
+          </div>
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-slate-900">端末IDの引き継ぎ・共有</h3>
+            <p class="text-[11px] text-slate-500">別のスマホ・ブラウザ・別タブでも同じIDを使えます</p>
+          </div>
+        </div>
+        <button type="button" data-action="close-transfer-modal" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- モード切り替えタブ -->
+      <div class="grid grid-cols-2 border-b border-slate-100 bg-slate-50 text-xs font-bold">
+        <button type="button" id="transfer-tab-login" data-action="switch-transfer-tab" data-mode="login" class="py-3 border-b-2 border-brand-600 text-brand-600 bg-white transition">
+          <i class="fa-solid fa-right-to-bracket mr-1"></i>別端末から引き継ぐ
+        </button>
+        <button type="button" id="transfer-tab-setup" data-action="switch-transfer-tab" data-mode="setup" class="py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition">
+          <i class="fa-solid fa-link mr-1"></i>引き継ぎパスワード設定
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <!-- 現在の状態表示 -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1">
+          <div class="text-slate-500">現在の端末ID（認証UID）:</div>
+          <div class="font-mono font-bold text-slate-800 break-all" id="transfer-current-uid">認証中...</div>
+          <div id="transfer-linked-status" class="text-[11px] pt-1"></div>
+        </div>
+
+        <!-- A. 引き継ぎログインフォーム -->
+        <form id="transfer-login-form" class="space-y-3.5">
+          <p class="text-xs text-slate-600 leading-relaxed">
+            他のスマホ・ブラウザで設定した<strong>「引き継ぎ用ID」</strong>と<strong>「パスワード」</strong>を入力すると、この画面でも同じ端末ID（キャラクター編集権限・投票履歴）に切り替わります。
+          </p>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">引き継ぎ用ID（半角英数字・記号 `-` `_` `.` / 3〜30文字）</label>
+            <input type="text" id="transfer-login-id" required minlength="3" maxlength="30" pattern="[a-zA-Z0-9._-]+" placeholder="例：mirai_papa" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">パスワード（6文字以上）</label>
+            <input type="password" id="transfer-login-pass" required minlength="6" placeholder="設定したパスワードを入力" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+          </div>
+
+          <div id="transfer-login-error" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2 font-medium"></div>
+
+          <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-bold py-2.5 rounded-xl text-xs sm:text-sm transition shadow-sm flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-right-to-bracket"></i>
+            <span>このIDに切り替える（引き継ぎログイン）</span>
+          </button>
+        </form>
+
+        <!-- B. 引き継ぎ設定（現在のUIDにID＆パスワードを紐付け）フォーム -->
+        <form id="transfer-setup-form" class="hidden space-y-3.5">
+          <p class="text-xs text-slate-600 leading-relaxed">
+            <strong>今使っている端末ID</strong>に好きな「引き継ぎ用ID」と「パスワード」を登録します。登録後、別のスマホやタブから同じIDを使えるようになります。
+          </p>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">希望する引き継ぎ用ID（半角英数字・記号 `-` `_` `.` / 3〜30文字）</label>
+            <input type="text" id="transfer-setup-id" required minlength="3" maxlength="30" pattern="[a-zA-Z0-9._-]+" placeholder="例：mirai_papa" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">パスワード（6文字以上）</label>
+            <input type="password" id="transfer-setup-pass" required minlength="6" placeholder="6文字以上のパスワード" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          </div>
+
+          <div id="transfer-setup-error" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2 font-medium"></div>
+
+          <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold py-2.5 rounded-xl text-xs sm:text-sm transition shadow-sm flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-link"></i>
+            <span>現在の端末IDに引き継ぎ設定を保存する</span>
+          </button>
+        </form>
+
+        <!-- 連携済みの場合の解除（新規ゲストIDに戻る）ボタン -->
+        <div id="transfer-unlink-area" class="hidden pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+          <span class="text-slate-500">別のIDでログインし直したい場合:</span>
+          <button type="button" data-action="logout-transfer" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-3 py-1.5 rounded-lg transition">
+            ログアウトしてゲストに戻る
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- トースト通知 -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <script type="module">
     import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { 
-  getAuth, 
-  signInAnonymously, 
-  signInWithCustomToken, 
-  signInWithEmailAndPassword, 
-  signOut,
-  setPersistence,
-  browserLocalPersistence,
-  onAuthStateChanged
-} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      signInWithEmailAndPassword,
+      EmailAuthProvider,
+      linkWithCredential,
+      signOut,
+      setPersistence,
+      browserLocalPersistence,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // =========================================================================
@@ -758,6 +864,7 @@ service cloud.firestore {
     };
 
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'sousaku-ranking-shared';
+    const TRANSFER_EMAIL_DOMAIN = '@transfer.sousaku.local';
 
     function resolveFirebaseConfig() {
       if (CUSTOM_FIREBASE_CONFIG && typeof CUSTOM_FIREBASE_CONFIG === 'object') {
@@ -924,7 +1031,6 @@ service cloud.firestore {
       } catch (e) {}
     }
 
-    // 有効キャラクターに紐づく投票データの集計ヘルパー
     function getTopicVoteStats(topicId) {
       const validCharIdSet = new Set(state.characters.map(c => c.id));
       const rawVotes = state.votes.filter(v => v.topicId === topicId);
@@ -1082,7 +1188,6 @@ service cloud.firestore {
       }).join('');
     }
 
-    // お題詳細画面の描画（コメント入力フォームのDOMを破壊しない差分更新対応）
     function renderTopicDetailContent(topic, container) {
       const stats = getTopicVoteStats(topic.id);
       const { validBallots, totalBallots, counts, totalSelectedVotes } = stats;
@@ -1203,7 +1308,6 @@ service cloud.firestore {
         </div>
       ` : '';
 
-      // すでに同じお題の骨格が描画済みの場合は、入力フォームに触れず動的パーツのみを更新（IME途切れ防止）
       if (renderedDetailTopicId === topic.id && container.querySelector('#detail-ranking-slot')) {
         const statsEl = container.querySelector('#detail-stats-badge');
         const voteBtnLabelEl = container.querySelector('#detail-vote-btn-label');
@@ -1223,7 +1327,6 @@ service cloud.firestore {
         return;
       }
 
-      // 初回または別のお題を開いた場合のみ全体を構築
       renderedDetailTopicId = topic.id;
       container.innerHTML = `
         <article class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
@@ -1397,7 +1500,7 @@ service cloud.firestore {
       }).join('');
     }
 
-   function renderAll() {
+    function renderAll() {
       updateBanStatusUI();
       renderTopics();
       renderCharacters();
@@ -1788,7 +1891,195 @@ service cloud.firestore {
     }
 
     // =========================================================================
-    // 5. 管理者認証
+    // 5. ID引き継ぎ機能（アカウント連携・別端末ログイン）
+    // =========================================================================
+    function getLinkedTransferAlias() {
+      if (!currentUser || !currentUser.email) return null;
+      if (currentUser.email.endsWith(TRANSFER_EMAIL_DOMAIN)) {
+        return currentUser.email.slice(0, -TRANSFER_EMAIL_DOMAIN.length);
+      }
+      return currentUser.email;
+    }
+
+    function updateTransferUIState() {
+      const alias = getLinkedTransferAlias();
+      const linkedBadge = document.getElementById('linked-id-badge');
+      const currentUidEl = document.getElementById('transfer-current-uid');
+      const statusEl = document.getElementById('transfer-linked-status');
+      const unlinkArea = document.getElementById('transfer-unlink-area');
+
+      if (linkedBadge) {
+        if (alias) {
+          linkedBadge.classList.remove('hidden');
+          linkedBadge.textContent = `連携:${alias}`;
+        } else {
+          linkedBadge.classList.add('hidden');
+        }
+      }
+
+      if (currentUidEl) {
+        currentUidEl.textContent = DEVICE_ID || '未認証';
+      }
+
+      if (statusEl) {
+        if (alias) {
+          statusEl.innerHTML = `<span class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>引き継ぎID「${escapeHtml(alias)}」と連携済みです</span>`;
+        } else {
+          statusEl.innerHTML = `<span class="text-amber-700"><i class="fa-solid fa-circle-info mr-1"></i>未連携（ゲスト状態）：下の設定を行うと他端末でもこのIDを使えます</span>`;
+        }
+      }
+
+      if (unlinkArea) {
+        if (alias) {
+          unlinkArea.classList.remove('hidden');
+        } else {
+          unlinkArea.classList.add('hidden');
+        }
+      }
+    }
+
+    function openTransferModal() {
+      if (!isOnlineSynced || !auth) {
+        showToast('ローカル動作モードではID引き継ぎ機能を利用できません。Firebase設定を確認してください。', 'warning');
+        return;
+      }
+      updateTransferUIState();
+      document.getElementById('transfer-login-error').classList.add('hidden');
+      document.getElementById('transfer-setup-error').classList.add('hidden');
+      document.getElementById('transfer-login-id').value = '';
+      document.getElementById('transfer-login-pass').value = '';
+      document.getElementById('transfer-setup-id').value = '';
+      document.getElementById('transfer-setup-pass').value = '';
+
+      // まだ未連携なら「設定」タブをデフォルトで開くと分かりやすい
+      const alias = getLinkedTransferAlias();
+      switchTransferTab(alias ? 'login' : 'setup');
+      document.getElementById('transfer-modal').classList.remove('hidden');
+    }
+
+    function closeTransferModal() {
+      document.getElementById('transfer-modal').classList.add('hidden');
+    }
+
+    function switchTransferTab(mode) {
+      const loginTab = document.getElementById('transfer-tab-login');
+      const setupTab = document.getElementById('transfer-tab-setup');
+      const loginForm = document.getElementById('transfer-login-form');
+      const setupForm = document.getElementById('transfer-setup-form');
+      if (!loginTab || !setupTab || !loginForm || !setupForm) return;
+
+      if (mode === 'setup') {
+        setupTab.className = 'py-3 border-b-2 border-brand-600 text-brand-600 bg-white transition';
+        loginTab.className = 'py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition';
+        setupForm.classList.remove('hidden');
+        loginForm.classList.add('hidden');
+      } else {
+        loginTab.className = 'py-3 border-b-2 border-brand-600 text-brand-600 bg-white transition';
+        setupTab.className = 'py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition';
+        loginForm.classList.remove('hidden');
+        setupForm.classList.add('hidden');
+      }
+    }
+
+    // 現在の匿名UIDに引き継ぎ用IDとパスワードを紐付ける
+    async function handleSetupTransfer(event) {
+      event.preventDefault();
+      if (!isOnlineSynced || !auth || !auth.currentUser) return;
+
+      const submitBtn = event.target.querySelector('button[type="submit"]');
+      const errorEl = document.getElementById('transfer-setup-error');
+      if (submitBtn?.disabled) return;
+
+      const rawId = document.getElementById('transfer-setup-id').value.trim().toLowerCase();
+      const pass = document.getElementById('transfer-setup-pass').value;
+      if (!rawId || !pass) return;
+
+      if (submitBtn) submitBtn.disabled = true;
+      errorEl.classList.add('hidden');
+
+      const pseudoEmail = `${rawId}${TRANSFER_EMAIL_DOMAIN}`;
+
+      try {
+        const credential = EmailAuthProvider.credential(pseudoEmail, pass);
+        const userCred = await linkWithCredential(auth.currentUser, credential);
+        currentUser = userCred.user;
+        updateTransferUIState();
+        closeTransferModal();
+        showToast(`引き継ぎID「${rawId}」を設定しました！別の端末でも同じIDを使えます。`, 'success');
+      } catch (err) {
+        console.error('Link credential error:', err);
+        let msg = '引き継ぎ設定に失敗しました。';
+        if (err.code === 'auth/email-already-in-use' || err.code === 'auth/credential-already-in-use') {
+          msg = 'この引き継ぎ用IDはすでに使われています。別のIDを指定するか、「別端末から引き継ぐ」タブからログインしてください。';
+        } else if (err.code === 'auth/provider-already-linked') {
+          msg = '現在の端末IDにはすでに引き継ぎ設定が登録されています。';
+        } else if (err.code === 'auth/weak-password') {
+          msg = 'パスワードは6文字以上で設定してください。';
+        } else if (err.code === 'auth/operation-not-allowed') {
+          msg = 'Firebaseコンソールで「メール/パスワード」認証を有効にしてください。';
+        }
+        errorEl.textContent = msg;
+        errorEl.classList.remove('hidden');
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    }
+
+    // 別端末で設定した引き継ぎ用ID・パスワードでログインして同じUIDに切り替える
+    async function handleLoginTransfer(event) {
+      event.preventDefault();
+      if (!isOnlineSynced || !auth) return;
+
+      const submitBtn = event.target.querySelector('button[type="submit"]');
+      const errorEl = document.getElementById('transfer-login-error');
+      if (submitBtn?.disabled) return;
+
+      const rawId = document.getElementById('transfer-login-id').value.trim().toLowerCase();
+      const pass = document.getElementById('transfer-login-pass').value;
+      if (!rawId || !pass) return;
+
+      if (submitBtn) submitBtn.disabled = true;
+      errorEl.classList.add('hidden');
+
+      const pseudoEmail = `${rawId}${TRANSFER_EMAIL_DOMAIN}`;
+
+      try {
+        const cred = await signInWithEmailAndPassword(auth, pseudoEmail, pass);
+        currentUser = cred.user;
+        // 新しいUIDでデータとBAN状態を再同期
+        await initOnlineSync();
+        closeTransferModal();
+        showToast(`ID「${rawId}」を引き継ぎました！（端末ID: ${currentUser.uid.slice(0, 8)}...）`, 'success');
+      } catch (err) {
+        console.error('Transfer login error:', err);
+        errorEl.textContent = '引き継ぎ用IDまたはパスワードが正しくありません。';
+        errorEl.classList.remove('hidden');
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    }
+
+    // 引き継ぎ状態からログアウトして新規ゲストIDに戻る
+    async function logoutTransfer() {
+      try {
+        if (auth) {
+          await signOut(auth);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+      state.isAdmin = false;
+      state.bannedIds = [];
+      state.isSelfBanned = false;
+      document.getElementById('admin-status-bar').classList.add('hidden');
+      document.getElementById('header-admin-btn').innerHTML = '<i class="fa-solid fa-lock"></i><span>管理者ログイン</span>';
+      closeTransferModal();
+      await initOnlineSync();
+      showToast('ログアウトし、新しいゲストIDに切り替えました。', 'info');
+    }
+
+    // =========================================================================
+    // 6. 管理者認証
     // =========================================================================
     function openAdminLoginModal() {
       if (state.isAdmin) {
@@ -1839,6 +2130,7 @@ service cloud.firestore {
 
         currentUser = cred.user;
         setDeviceIdDisplay(adminUid);
+        updateTransferUIState();
         state.isAdmin = true;
         closeAdminLoginModal();
         document.getElementById('admin-email-display').textContent = email;
@@ -2003,7 +2295,7 @@ service cloud.firestore {
     }
 
     // =========================================================================
-    // 6. 削除確認モーダル処理（クエリ絞り込み＆チャンク分割バッチ処理）
+    // 7. 削除確認モーダル処理
     // =========================================================================
     async function executeChunkedOperations(operations) {
       if (!db || operations.length === 0) return;
@@ -2161,9 +2453,7 @@ service cloud.firestore {
           await navigator.clipboard.writeText(text);
           showToast(successMsg, 'success');
           return;
-        } catch (err) {
-          // フォールバックへ
-        }
+        } catch (err) {}
       }
       const textarea = document.createElement('textarea');
       textarea.value = text;
@@ -2182,7 +2472,7 @@ service cloud.firestore {
     }
 
     // =========================================================================
-    // 7. イベントデリゲーション設定（モーダル外クリック＆Escキー閉じる対応）
+    // 8. イベントデリゲーション設定
     // =========================================================================
     function closeAllModals() {
       closeVoteModal();
@@ -2190,6 +2480,7 @@ service cloud.firestore {
       closeAdminLoginModal();
       closeAdminPanelModal();
       closeConfirmModal();
+      closeTransferModal();
     }
 
     document.addEventListener('keydown', (event) => {
@@ -2199,7 +2490,6 @@ service cloud.firestore {
     });
 
     document.addEventListener('click', (event) => {
-      // モーダルの暗い背景（オーバーレイ自体）がクリックされた場合
       if (event.target.hasAttribute('data-modal-backdrop')) {
         closeAllModals();
         return;
@@ -2224,6 +2514,18 @@ service cloud.firestore {
           break;
         case 'copy-firestore-rules':
           copyFirestoreRules();
+          break;
+        case 'open-transfer-modal':
+          openTransferModal();
+          break;
+        case 'close-transfer-modal':
+          closeTransferModal();
+          break;
+        case 'switch-transfer-tab':
+          switchTransferTab(target.dataset.mode);
+          break;
+        case 'logout-transfer':
+          logoutTransfer();
           break;
         case 'open-admin-login':
           openAdminLoginModal();
@@ -2284,6 +2586,8 @@ service cloud.firestore {
     document.getElementById('register-topic-form')?.addEventListener('submit', handleCreateTopic);
     document.getElementById('admin-login-form')?.addEventListener('submit', handleAdminLogin);
     document.getElementById('manual-ban-form')?.addEventListener('submit', handleManualBanId);
+    document.getElementById('transfer-setup-form')?.addEventListener('submit', handleSetupTransfer);
+    document.getElementById('transfer-login-form')?.addEventListener('submit', handleLoginTransfer);
 
     document.addEventListener('submit', async (event) => {
       const form = event.target.closest('.topic-comment-form');
@@ -2320,7 +2624,7 @@ service cloud.firestore {
     });
 
     // =========================================================================
-    // 8. オンライン同期ステータス更新＆サーバー認証初期化
+    // 9. オンライン同期ステータス更新＆サーバー認証初期化
     // =========================================================================
     function updateSyncBadge(online, label) {
       const badge = document.getElementById('sync-status-badge');
@@ -2373,46 +2677,46 @@ service cloud.firestore {
     }
 
     async function initOnlineSync() {
-  clearSubscriptions();
-  isOnlineSynced = false;
-  state.isSelfBanned = false;
+      clearSubscriptions();
+      isOnlineSynced = false;
+      state.isSelfBanned = false;
 
-  if (!ensureFirebaseInitialized()) {
-    setDeviceIdDisplay(getOrCreatePersistentLocalDeviceId());
-    loadLocalFallback();
-    updateSyncBadge(false, 'ローカル動作中（設定待ち）');
-    renderAll();
-    return;
-  }
+      if (!ensureFirebaseInitialized()) {
+        setDeviceIdDisplay(getOrCreatePersistentLocalDeviceId());
+        loadLocalFallback();
+        updateSyncBadge(false, 'ローカル動作中（設定待ち）');
+        renderAll();
+        return;
+      }
 
-  try {
-    // ★ここを追加：認証状態をブラウザ（端末）に永続保存する設定
-    await setPersistence(auth, browserLocalPersistence);
+      try {
+        try {
+          await setPersistence(auth, browserLocalPersistence);
+        } catch (persistErr) {
+          console.warn('Persistence fallback:', persistErr);
+        }
 
-    // ★既存のログイン状態が復元されるのを待つ
-    const existingUser = await new Promise((resolve) => {
-      const unsubscribe = onAuthStateChanged(auth, (user) => {
-        unsubscribe();
-        resolve(user);
-      });
-    });
+        const existingUser = await new Promise((resolve) => {
+          const unsubscribe = onAuthStateChanged(auth, (user) => {
+            unsubscribe();
+            resolve(user);
+          });
+        });
 
-    if (existingUser) {
-      // すでにこのスマホ・ブラウザで発行済みのIDがあればそれをそのまま使う！
-      currentUser = existingUser;
-    } else if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-      const cred = await signInWithCustomToken(auth, __initial_auth_token);
-      currentUser = cred.user;
-    } else {
-      // 初回アクセス時のみ新しい匿名UIDを発行
-      const cred = await signInAnonymously(auth);
-      currentUser = cred.user;
-    }
+        if (existingUser) {
+          currentUser = existingUser;
+        } else if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
 
-    if (!currentUser) return;
+        if (!currentUser) return;
 
-    
-    setDeviceIdDisplay(currentUser.uid);
+        setDeviceIdDisplay(currentUser.uid);
+        updateTransferUIState();
         isOnlineSynced = true;
         updateSyncBadge(true, 'オンライン同期中');
 
@@ -2452,7 +2756,7 @@ service cloud.firestore {
             renderAll();
           }, (err) => console.error('Votes sync error:', err)),
 
-         onSnapshot(commentsCol, (snap) => {
+          onSnapshot(commentsCol, (snap) => {
             state.comments = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             renderAll();
           }, (err) => console.error('Comments sync error:', err)),
