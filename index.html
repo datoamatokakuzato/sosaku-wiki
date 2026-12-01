@@ -89,7 +89,7 @@
         </div>
       </div>
 
-      <!-- 端末認証IDバッジ＆ID引き継ぎ＆管理者ボタン -->
+      <!-- 端末認証IDバッジ＆注意書き＆ID引き継ぎ＆管理者ボタン -->
       <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
         <div id="sync-status-badge" class="flex items-center gap-1.5 bg-amber-50 border border-amber-200 text-amber-700 rounded-xl px-2.5 py-1.5 text-xs font-medium">
           <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
@@ -104,6 +104,12 @@
             <i class="fa-regular fa-copy"></i>
           </button>
         </div>
+
+        <!-- 追加：注意書きボタン -->
+        <button type="button" data-action="open-notice-modal" class="flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold px-3 py-2 rounded-xl transition shadow-sm">
+          <i class="fa-solid fa-triangle-exclamation text-amber-600"></i>
+          <span>利用上の注意</span>
+        </button>
 
         <button type="button" data-action="open-transfer-modal" class="flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold px-3 py-2 rounded-xl transition shadow-sm">
           <i class="fa-solid fa-key"></i>
@@ -295,7 +301,10 @@
   <footer class="bg-white border-t border-slate-200 mt-12 py-6 px-4 text-center text-xs text-slate-500">
     <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
       <p>創作キャラ投票＆ランキングシステム（認証UID識別・ID引き継ぎ・サーバー規制機能搭載）</p>
-      <div class="flex items-center gap-4">
+      <div class="flex flex-wrap items-center justify-center gap-4">
+        <button type="button" data-action="open-notice-modal" class="text-amber-700 hover:text-amber-900 font-semibold underline">
+          利用上の注意・ルール
+        </button>
         <button type="button" data-action="open-transfer-modal" class="text-slate-500 hover:text-brand-600 underline">
           ID引き継ぎ設定・ログイン
         </button>
@@ -309,6 +318,69 @@
   <!-- ===================================================================== -->
   <!-- モーダル群（data-modal-backdrop 属性で背景クリック閉じる対応）        -->
   <!-- ===================================================================== -->
+
+  <!-- 0. 注意書き（利用上の注意・ルール）モーダル -->
+  <div id="notice-modal" data-modal-backdrop class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
+      <div class="px-5 py-4 bg-amber-50 border-b border-amber-200 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+          </div>
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-slate-900">利用上の注意・ルール</h3>
+            <p class="text-[11px] text-amber-800">みんなが楽しく参加できるよう、ご利用前にご確認ください</p>
+          </div>
+        </div>
+        <button type="button" data-action="close-notice-modal" class="w-8 h-8 rounded-full bg-white hover:bg-amber-100 text-slate-600 flex items-center justify-center transition shrink-0">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5">
+          <h4 class="font-bold text-slate-900 flex items-center gap-1.5">
+            <i class="fa-solid fa-check-to-slot text-brand-600"></i>
+            <span>1. 投票のルールについて</span>
+          </h4>
+          <ul class="list-disc list-inside space-y-1 text-xs text-slate-600">
+            <li>1つのお題につき、<strong>最大3人まで</strong>キャラクターを選んで投票できます（一律1票ずつ・順位付けなし）。</li>
+            <li>同じ端末IDであれば、投票後も「投票内容を変更する」ボタンからいつでも選び直しが可能です。</li>
+          </ul>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5">
+          <h4 class="font-bold text-slate-900 flex items-center gap-1.5">
+            <i class="fa-solid fa-user-pen text-emerald-600"></i>
+            <span>2. キャラクター登録・お題・コメントの禁止事項</span>
+          </h4>
+          <ul class="list-disc list-inside space-y-1 text-xs text-slate-600">
+            <li><strong>版権キャラクターや他人の創作物の無断登録</strong>は禁止です。必ずオリジナルキャラクター（または許可を得たキャラクター）をご登録ください。</li>
+            <li>特定のキャラクター・作者・参加者への<strong>誹謗中傷、攻撃的なコメント、荒らし行為</strong>、公序良俗に反する投稿は禁止です。</li>
+            <li>規約違反や荒らし行為が確認された場合、管理者により投稿の削除および<strong>端末IDの規制（BAN）</strong>が行われます。</li>
+          </ul>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5">
+          <h4 class="font-bold text-slate-900 flex items-center gap-1.5">
+            <i class="fa-solid fa-key text-amber-600"></i>
+            <span>3. 端末IDと引き継ぎ・データ保持について</span>
+          </h4>
+          <ul class="list-disc list-inside space-y-1 text-xs text-slate-600">
+            <li>登録したキャラクターの編集・削除権限や投票履歴は、ブラウザに割り当てられた<strong>「端末ID」</strong>に紐づいています。</li>
+            <li>シークレットモードの利用やブラウザの履歴・Cookie削除を行うと、別の端末IDに変わり編集できなくなる場合があります。</li>
+            <li>投票の重複を防止するため、ヘッダーの<strong>「ID引き継ぎ」</strong>から引き継ぎ用IDとパスワードを設定してください。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button type="button" data-action="close-notice-modal" class="px-5 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl transition shadow-sm">
+          確認して閉じる
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- 1. 投票モーダル（最大3人選択・投票者名入力対応） -->
   <div id="vote-modal" data-modal-backdrop class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
@@ -2472,9 +2544,18 @@ service cloud.firestore {
     }
 
     // =========================================================================
-    // 8. イベントデリゲーション設定
+    // 8. モーダル開閉＆イベントデリゲーション設定
     // =========================================================================
+    function openNoticeModal() {
+      document.getElementById('notice-modal')?.classList.remove('hidden');
+    }
+
+    function closeNoticeModal() {
+      document.getElementById('notice-modal')?.classList.add('hidden');
+    }
+
     function closeAllModals() {
+      closeNoticeModal();
       closeVoteModal();
       closeEditCharModal();
       closeAdminLoginModal();
@@ -2500,6 +2581,12 @@ service cloud.firestore {
 
       const action = target.dataset.action;
       switch (action) {
+        case 'open-notice-modal':
+          openNoticeModal();
+          break;
+        case 'close-notice-modal':
+          closeNoticeModal();
+          break;
         case 'switch-tab':
           switchTab(target.dataset.tab);
           break;
